@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/server/db/mongodb";
 import mongoose from "mongoose";
+import { AppError, errorResponse } from "@/server/errors";
+import { createLogger } from "@/server/logging";
 
 export async function GET() {
+  const correlationId = crypto.randomUUID();
   try {
     await connectDB();
 
@@ -17,16 +20,17 @@ export async function GET() {
       success: true,
       message: "MongoDB connected successfully",
       database: database.databaseName,
+      correlationId,
     });
-  } catch (error) {
-    console.error("Database connection failed:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Database connection failed",
-      },
-      { status: 503 },
+  } catch {
+    createLogger({ correlationId }).error("Database readiness check failed.");
+    return errorResponse(
+      new AppError(
+        "DEPENDENCY_UNAVAILABLE",
+        "The database is temporarily unavailable.",
+        503,
+      ),
+      correlationId,
     );
   }
 }

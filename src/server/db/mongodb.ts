@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { getServerEnvironment } from "@/server/validation/env";
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -22,16 +23,11 @@ async function connectDB(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
-    const mongoUri = process.env.MONGODB_URI?.trim();
-
-    if (!mongoUri) {
-      throw new Error("Please define MONGODB_URI in .env.local");
-    }
-
-    if (/[<>]/.test(mongoUri)) {
-      throw new Error(
-        "MONGODB_URI contains placeholder values. Replace <...> placeholders with your actual MongoDB credentials and URL-encode special characters.",
-      );
+    let mongoUri: string;
+    try {
+      mongoUri = getServerEnvironment().MONGODB_URI;
+    } catch {
+      throw new Error("MONGODB_URI is not configured.");
     }
 
     cached.promise = mongoose.connect(mongoUri, {

@@ -15,6 +15,7 @@ export type UserStatus =
   | "deleted";
 
 export interface IUser {
+  _id: mongoose.Types.ObjectId;
   email: string;
   name: string;
   image?: string;
