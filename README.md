@@ -1,5 +1,21 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## MongoDB
+
+Set `MONGODB_URI` in `.env.local` before starting the application. For a local
+MongoDB instance, use:
+
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/curalink
+```
+
+For MongoDB Atlas, use the connection string provided by Atlas. URL-encode any
+special characters in the username or password, and replace any `<...>`
+placeholders with your actual credentials (do not include the angle brackets).
+Check the connection with
+`http://localhost:3000/api/health/db`; it returns `200` when the database ping
+succeeds and `503` when the connection is unavailable.
+
 ## Getting Started
 
 First, run the development server:
