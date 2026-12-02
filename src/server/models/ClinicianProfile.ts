@@ -27,7 +27,7 @@ interface IApprovalMetadata {
 
 export interface IClinicianProfile {
   userId: Types.ObjectId;
-
+  completionStatus: "incomplete" | "complete";
   displayName: string;
   specialty: string;
 
@@ -107,6 +107,12 @@ const ClinicianProfileSchema = new Schema<IClinicianProfile>(
       ref: "User",
       required: true,
       unique: true,
+    },
+    completionStatus: {
+      type: String,
+      enum: ["incomplete", "complete"],
+      default: "incomplete",
+      required: true,
     },
 
     displayName: {

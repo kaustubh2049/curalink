@@ -1,18 +1,64 @@
 import { z } from "zod";
 
-export const patientRegistrationSchema = z
+const medicalContextUpdateSchema = z
   .object({
-    privacyNoticeVersion: z.string().trim().min(1).max(50),
+    conditions: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+    medications: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+    allergies: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+    surgeries: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+    familyHistory: z
+      .array(z.string().trim().min(1).max(200))
+      .max(50)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one medical context field.",
+  });
 
-export const clinicianRegistrationSchema = z
+export const patientProfileUpdateSchema = z
   .object({
-    privacyNoticeVersion: z.string().trim().min(1).max(50),
-    displayName: z.string().trim().min(2).max(100),
-    specialty: z.string().trim().min(2).max(100),
-    licenseType: z.string().trim().min(2).max(50),
-    licenseNumber: z.string().trim().min(2).max(100),
-    licenseJurisdiction: z.string().trim().min(2).max(100),
+    locale: z.string().trim().min(2).max(20).optional(),
+    region: z.string().trim().max(100).optional(),
+    medicalContext: medicalContextUpdateSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one field to update.",
+  });
+
+const weeklyAvailabilitySchema = z
+  .object({
+    weekday: z.number().int().min(0).max(6),
+    startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    timezone: z.string().trim().min(1).max(64),
+    slotDurationMinutes: z.number().int().min(1).max(240),
+    effectiveFrom: z.string().datetime().optional(),
+    effectiveUntil: z.string().datetime().optional(),
+  })
+  .strict()
+  .refine((data) => data.startTime < data.endTime, {
+    message: "End time must be later than start time.",
+    path: ["endTime"],
+  });
+
+export const clinicianProfileUpdateSchema = z
+  .object({
+    displayName: z.string().trim().min(2).max(100).optional(),
+    specialty: z.string().trim().min(2).max(100).optional(),
+    experienceYears: z.number().int().min(0).max(80).optional(),
+    bio: z.string().trim().max(2000).optional(),
+    feeMinor: z.number().int().min(0).optional(),
+    currency: z
+      .string()
+      .trim()
+      .length(3)
+      .transform((value) => value.toUpperCase())
+      .optional(),
+    weeklyAvailability: z.array(weeklyAvailabilitySchema).max(14).optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one field to update.",
+  });

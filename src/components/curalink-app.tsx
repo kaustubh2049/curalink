@@ -1,0 +1,1664 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { signIn, signOut, useSession } from "next-auth/react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ApiError,
+  getCurrentUser,
+  getErrorMessage,
+  getPrivacyNotice,
+  registerClinician,
+  registerPatient,
+  updateClinicianProfile,
+  updatePatientProfile,
+} from "@/lib/api";
+import type {
+  ClinicianProfile,
+  ClinicianProfileUpdate,
+  CurrentUser,
+  PatientMedicalContext,
+  PatientProfile,
+  PatientProfileUpdate,
+  WeeklyAvailability,
+} from "@/lib/api";
+import type { PrivacyNotice } from "@/lib/privacy-notice";
+import { PRIVACY_NOTICE_UNAVAILABLE_MESSAGE } from "@/lib/privacy-notice";
+
+type ProductRole = "patient" | "clinician";
+type MedicalField = keyof PatientMedicalContext;
+
+const medicalFields: { key: MedicalField; label: string }[] = [
+  { key: "conditions", label: "Medical conditions" },
+  { key: "medications", label: "Medications" },
+  { key: "allergies", label: "Allergies" },
+  { key: "surgeries", label: "Surgeries" },
+  { key: "familyHistory", label: "Family history" },
+];
+
+const weekdays = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function listFromText(value: string): string[] {
+  return value
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function sameStrings(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((value, i) => value === right[i]);
+}
+
+function medicalContext(profile: PatientProfile): PatientMedicalContext {
+  const context = profile.medicalContext;
+  return {
+    conditions: isStringArray(context?.conditions) ? context.conditions : [],
+    medications: isStringArray(context?.medications) ? context.medications : [],
+    allergies: isStringArray(context?.allergies) ? context.allergies : [],
+    surgeries: isStringArray(context?.surgeries) ? context.surgeries : [],
+    familyHistory: isStringArray(context?.familyHistory)
+      ? context.familyHistory
+      : [],
+  };
+}
+
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      {children}
+      {hint ? <span className="field-hint">{hint}</span> : null}
+    </label>
+  );
+}
+
+function Alert({ children, success = false }: { children: ReactNode; success?: boolean }) {
+  return (
+    <div
+      className={`alert ${success ? "alert-success" : "alert-error"}`}
+      role={success ? "status" : "alert"}
+      aria-live={success ? "polite" : "assertive"}
+    >
+      {children}
+    </div>
+  );
+}
+
+function LoadingPanel({ message }: { message: string }) {
+  return (
+    <div className="loading-state" role="status" aria-live="polite">
+      <div className="loading-mark" aria-hidden="true" />
+      <p>{message}</p>
+    </div>
+  );
+}
+
+function Avatar({ name, image }: { name: string; image?: string }) {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
+
+  if (image) {
+    return (
+      <Image
+        src={image}
+        alt={`${name}'s profile`}
+        width={44}
+        height={44}
+        unoptimized
+        className="avatar"
+      />
+    );
+  }
+
+  return (
+    <span className="avatar avatar-fallback" aria-label={`${name}'s profile`}>
+      {initials || "C"}
+    </span>
+  );
+}
+
+function AppHeader({
+  user,
+  image,
+  onSignOut,
+  signingOut,
+}: {
+  user: CurrentUser;
+  image?: string;
+  onSignOut: () => void;
+  signingOut: boolean;
+}) {
+  return (
+    <header className="topbar">
+      <Link className="brand" href="/" aria-label="CuraLink home">
+        <span className="brand-mark" aria-hidden="true">
+          C
+        </span>
+        <span>CuraLink</span>
+      </Link>
+      <div className="account-actions">
+        <div className="account-identity">
+          <Avatar name={user.name} image={image ?? user.image} />
+          <span className="account-copy">
+            <strong>{user.name}</strong>
+            <span>{user.email}</span>
+          </span>
+        </div>
+        <button
+          className="button button-quiet"
+          type="button"
+          onClick={onSignOut}
+          disabled={signingOut}
+        >
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function AppFrame({
+  user,
+  image,
+  onSignOut,
+  signingOut,
+  authError,
+  children,
+}: {
+  user: CurrentUser;
+  image?: string;
+  onSignOut: () => void;
+  signingOut: boolean;
+  authError?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="app-shell">
+      <AppHeader
+        user={user}
+        image={image}
+        onSignOut={onSignOut}
+        signingOut={signingOut}
+      />
+      <main className="main-content">
+        {authError ? <Alert>{authError}</Alert> : null}
+        {children}
+      </main>
+      <footer className="app-footer">Your health information, in your hands.</footer>
+    </div>
+  );
+}
+
+function SignInScreen({
+  pending,
+  error,
+  onSignIn,
+}: {
+  pending: boolean;
+  error: string;
+  onSignIn: () => void;
+}) {
+  return (
+    <main className="welcome-layout">
+      <section className="welcome-copy">
+        <Link className="brand brand-large" href="/" aria-label="CuraLink home">
+          <span className="brand-mark" aria-hidden="true">
+            C
+          </span>
+          <span>CuraLink</span>
+        </Link>
+        <p className="eyebrow">Care starts with a clear connection</p>
+        <h1>A calmer way to manage your care profile.</h1>
+        <p className="lead">
+          Keep your health profile and care-practice information together in one
+          straightforward place.
+        </p>
+      </section>
+      <section className="panel sign-in-panel" aria-labelledby="sign-in-title">
+        <div className="icon-disc" aria-hidden="true">
+          +
+        </div>
+        <h2 id="sign-in-title">Welcome to CuraLink</h2>
+        <p>Sign in securely with your Google account to continue.</p>
+        {error ? <Alert>{error}</Alert> : null}
+        <button
+          className="button button-primary button-wide"
+          type="button"
+          onClick={onSignIn}
+          disabled={pending}
+        >
+          {pending ? "Connecting to Google…" : "Continue with Google"}
+        </button>
+        <p className="small-muted">CuraLink does not create a separate password.</p>
+      </section>
+    </main>
+  );
+}
+
+function RoleSelection({
+  onSelect,
+}: {
+  onSelect: (role: ProductRole) => void;
+}) {
+  return (
+    <section className="content-narrow">
+      <p className="eyebrow">One more step</p>
+      <h1>How will you use CuraLink?</h1>
+      <p className="lead">
+        Choose the profile that best describes you. This choice is saved when
+        you complete registration.
+      </p>
+      <div className="role-options">
+        <button
+          className="role-option"
+          type="button"
+          onClick={() => onSelect("patient")}
+        >
+          <span className="role-icon" aria-hidden="true">
+            P
+          </span>
+          <span>
+            <strong>I am a patient</strong>
+            <span>Manage your personal care profile and health context.</span>
+          </span>
+          <span className="role-arrow" aria-hidden="true">
+            →
+          </span>
+        </button>
+        <button
+          className="role-option"
+          type="button"
+          onClick={() => onSelect("clinician")}
+        >
+          <span className="role-icon" aria-hidden="true">
+            C
+          </span>
+          <span>
+            <strong>I am a clinician</strong>
+            <span>Set up your professional profile and availability.</span>
+          </span>
+          <span className="role-arrow" aria-hidden="true">
+            →
+          </span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function PrivacyNoticePanel({ notice }: { notice: PrivacyNotice }) {
+  return (
+    <section className="privacy-panel" aria-labelledby="privacy-title">
+      <div className="privacy-heading">
+        <div>
+          <h2 id="privacy-title">CuraLink Privacy Notice</h2>
+          <p>Version {notice.version}</p>
+        </div>
+        <span className="privacy-indicator" aria-hidden="true">
+          ✓
+        </span>
+      </div>
+      <div className="privacy-content" role="document">
+        {notice.text}
+      </div>
+    </section>
+  );
+}
+
+function RegistrationLayout({
+  title,
+  description,
+  notice,
+  error,
+  pending,
+  onBack,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  description: string;
+  notice: PrivacyNotice | null;
+  error: string;
+  pending: boolean;
+  onBack: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <section className="content-narrow">
+      <button className="text-button back-link" type="button" onClick={onBack}>
+        ← Back to role selection
+      </button>
+      <p className="eyebrow">Account setup</p>
+      <h1>{title}</h1>
+      <p className="lead">{description}</p>
+      {error ? <Alert>{error}</Alert> : null}
+      {!notice ? (
+        <Alert>{PRIVACY_NOTICE_UNAVAILABLE_MESSAGE}</Alert>
+      ) : (
+        <>
+          <PrivacyNoticePanel notice={notice} />
+          <form className="panel form-panel" onSubmit={onSubmit}>
+            {children}
+            <button
+              className="button button-primary"
+              type="submit"
+              disabled={pending}
+            >
+              {pending ? "Registering…" : "Complete registration"}
+            </button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
+
+interface ClinicianRegistrationForm {
+  displayName: string;
+  specialty: string;
+  licenseType: string;
+  licenseNumber: string;
+  licenseJurisdiction: string;
+}
+
+function ClinicianRegistrationFields({
+  value,
+  onChange,
+}: {
+  value: ClinicianRegistrationForm;
+  onChange: (field: keyof ClinicianRegistrationForm, value: string) => void;
+}) {
+  return (
+    <>
+      <Field label="Display name">
+        <input
+          autoComplete="name"
+          maxLength={100}
+          minLength={2}
+          name="displayName"
+          onChange={(event) => onChange("displayName", event.target.value)}
+          required
+          value={value.displayName}
+        />
+      </Field>
+      <Field label="Specialty">
+        <input
+          maxLength={100}
+          minLength={2}
+          name="specialty"
+          onChange={(event) => onChange("specialty", event.target.value)}
+          required
+          value={value.specialty}
+        />
+      </Field>
+      <Field label="License type">
+        <input
+          name="licenseType"
+          onChange={(event) => onChange("licenseType", event.target.value)}
+          required
+          value={value.licenseType}
+        />
+      </Field>
+      <Field label="License number">
+        <input
+          name="licenseNumber"
+          onChange={(event) => onChange("licenseNumber", event.target.value)}
+          required
+          value={value.licenseNumber}
+        />
+      </Field>
+      <Field label="License jurisdiction">
+        <input
+          name="licenseJurisdiction"
+          onChange={(event) =>
+            onChange("licenseJurisdiction", event.target.value)
+          }
+          required
+          value={value.licenseJurisdiction}
+        />
+      </Field>
+    </>
+  );
+}
+
+function PatientDashboard({
+  user,
+  profile,
+  onEdit,
+  successMessage,
+}: {
+  user: CurrentUser;
+  profile: PatientProfile;
+  onEdit: () => void;
+  successMessage: string;
+}) {
+  const context = medicalContext(profile);
+  const medicalContextIsEmpty = medicalFields.every(
+    ({ key }) => context[key].length === 0,
+  );
+
+  return (
+    <section className="dashboard">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Patient dashboard</p>
+          <h1>Welcome, {user.name}</h1>
+          <p className="lead">Your personal care profile at a glance.</p>
+        </div>
+        <StatusBadge status={profile.completionStatus} label="Profile" />
+      </div>
+      {successMessage ? <Alert success>{successMessage}</Alert> : null}
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <h2>Your profile</h2>
+            <p>These details are saved to your CuraLink account.</p>
+          </div>
+          <button className="button button-secondary" onClick={onEdit} type="button">
+            Edit profile
+          </button>
+        </div>
+        <dl className="details-grid">
+          <Detail label="Locale" value={profile.locale} />
+          <Detail label="Region" value={profile.region} />
+        </dl>
+      </section>
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <h2>Medical context</h2>
+            <p>Optional information you have chosen to add.</p>
+          </div>
+        </div>
+        {medicalContextIsEmpty ? (
+          <p className="empty-state">No medical context has been added.</p>
+        ) : (
+          <dl className="medical-list">
+            {medicalFields.map(({ key, label }) => (
+              <Detail
+                key={key}
+                label={label}
+                value={context[key].length ? context[key].join(", ") : undefined}
+              />
+            ))}
+          </dl>
+        )}
+      </section>
+    </section>
+  );
+}
+
+function ClinicianDashboard({
+  user,
+  profile,
+  onEdit,
+  successMessage,
+}: {
+  user: CurrentUser;
+  profile: ClinicianProfile;
+  onEdit: () => void;
+  successMessage: string;
+}) {
+  return (
+    <section className="dashboard">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Clinician dashboard</p>
+          <h1>Welcome, {profile.displayName || user.name}</h1>
+          <p className="lead">Manage your professional profile.</p>
+        </div>
+        <div className="status-group">
+          <StatusBadge status={profile.completionStatus} label="Profile" />
+          <StatusBadge status={profile.verificationStatus} label="Verification" />
+        </div>
+      </div>
+      {successMessage ? <Alert success>{successMessage}</Alert> : null}
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <h2>Professional profile</h2>
+            <p>
+              Profile completion and credential verification are separate
+              statuses.
+            </p>
+          </div>
+          <button className="button button-secondary" onClick={onEdit} type="button">
+            Edit profile
+          </button>
+        </div>
+        <dl className="details-grid">
+          <Detail label="Display name" value={profile.displayName} />
+          <Detail label="Specialty" value={profile.specialty} />
+          <Detail label="License type" value={profile.licenseType} />
+          <Detail label="License number" value={profile.licenseNumber} />
+          <Detail label="License jurisdiction" value={profile.licenseJurisdiction} />
+          <Detail
+            label="Experience"
+            value={
+              profile.experienceYears === undefined
+                ? undefined
+                : `${profile.experienceYears} years`
+            }
+          />
+          <Detail
+            label="Consultation fee"
+            value={
+              profile.feeMinor === undefined
+                ? undefined
+                : `${profile.feeMinor.toLocaleString()} ${profile.currency} minor units`
+            }
+          />
+        </dl>
+        <div className="bio-block">
+          <h3>Biography</h3>
+          <p>{profile.bio?.trim() || "No biography added."}</p>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <h2>Weekly availability</h2>
+            <p>Hours you have added to your professional profile.</p>
+          </div>
+        </div>
+        {profile.weeklyAvailability.length === 0 ? (
+          <p className="empty-state">No availability has been added.</p>
+        ) : (
+          <ul className="availability-list">
+            {profile.weeklyAvailability.map((slot, index) => (
+              <li key={`${slot.weekday}-${slot.startTime}-${index}`}>
+                <strong>{weekdays[slot.weekday] ?? "Day not set"}</strong>
+                <span>
+                  {slot.startTime}–{slot.endTime} · {slot.timezone} ·{" "}
+                  {slot.slotDurationMinutes}-minute slots
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </section>
+  );
+}
+
+function StatusBadge({ status, label }: { status: string; label: string }) {
+  return (
+    <span className={`status-badge status-${status}`}>
+      <span>{label}</span>
+      <strong>{status}</strong>
+    </span>
+  );
+}
+
+function Detail({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="detail">
+      <dt>{label}</dt>
+      <dd>{value?.trim() || <span className="not-set">Not set</span>}</dd>
+    </div>
+  );
+}
+
+function PatientProfileEditor({
+  profile,
+  onCancel,
+  onSave,
+}: {
+  profile: PatientProfile;
+  onCancel: () => void;
+  onSave: (update: PatientProfileUpdate) => Promise<void>;
+}) {
+  const initialContext = useMemo(() => medicalContext(profile), [profile]);
+  const initialLocale = profile.locale ?? "";
+  const initialRegion = profile.region ?? "";
+  const [locale, setLocale] = useState(initialLocale);
+  const [region, setRegion] = useState(initialRegion);
+  const [contextText, setContextText] = useState<Record<MedicalField, string>>(
+    () => ({
+      conditions: initialContext.conditions.join("\n"),
+      medications: initialContext.medications.join("\n"),
+      allergies: initialContext.allergies.join("\n"),
+      surgeries: initialContext.surgeries.join("\n"),
+      familyHistory: initialContext.familyHistory.join("\n"),
+    }),
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const changedContext = medicalFields.some(
+    ({ key }) =>
+      !sameStrings(listFromText(contextText[key]), initialContext[key]),
+  );
+  const hasChanges =
+    locale.trim() !== initialLocale ||
+    region.trim() !== initialRegion ||
+    changedContext;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    const update: PatientProfileUpdate = {};
+    const cleanLocale = locale.trim();
+    const cleanRegion = region.trim();
+
+    if (cleanLocale !== initialLocale) {
+      if (cleanLocale.length < 2 || cleanLocale.length > 20) {
+        setError("Locale must be between 2 and 20 characters.");
+        return;
+      }
+      update.locale = cleanLocale;
+    }
+
+    if (cleanRegion !== initialRegion) {
+      if (cleanRegion.length > 100) {
+        setError("Region must be 100 characters or fewer.");
+        return;
+      }
+      update.region = cleanRegion;
+    }
+
+    const medicalUpdate: Partial<PatientMedicalContext> = {};
+    for (const { key, label } of medicalFields) {
+      const values = listFromText(contextText[key]);
+      if (values.length > 50 || values.some((value) => value.length > 200)) {
+        setError(`${label} allows up to 50 entries of 200 characters each.`);
+        return;
+      }
+      if (!sameStrings(values, initialContext[key])) {
+        medicalUpdate[key] = values;
+      }
+    }
+    if (Object.keys(medicalUpdate).length > 0) {
+      update.medicalContext = medicalUpdate;
+    }
+
+    if (Object.keys(update).length === 0) {
+      setError("Make a change before saving.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await onSave(update);
+    } catch (saveError) {
+      setError(getErrorMessage(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="content-narrow">
+      <button className="text-button back-link" type="button" onClick={onCancel}>
+        ← Back to dashboard
+      </button>
+      <p className="eyebrow">Patient profile</p>
+      <h1>Edit your profile</h1>
+      <p className="lead">
+        Locale and region determine profile completion. Medical context is
+        optional. Leave fields you have not changed untouched.
+      </p>
+      {error ? <Alert>{error}</Alert> : null}
+      <form className="panel form-panel" onSubmit={submit}>
+        <div className="form-grid">
+          <Field label="Locale" hint="For example, en-IN. Required for completion.">
+            <input
+              maxLength={20}
+              minLength={2}
+              name="locale"
+              onChange={(event) => setLocale(event.target.value)}
+              placeholder="en-IN"
+              value={locale}
+            />
+          </Field>
+          <Field label="Region" hint="Optional. Clear this field to remove your region.">
+            <input
+              maxLength={100}
+              name="region"
+              onChange={(event) => setRegion(event.target.value)}
+              placeholder="Your region"
+              value={region}
+            />
+          </Field>
+        </div>
+        <div className="form-divider">
+          <h2>Medical context</h2>
+          <p>Optional. Add one item per line; leave unchanged fields alone.</p>
+        </div>
+        <div className="form-grid">
+          {medicalFields.map(({ key, label }) => (
+            <Field key={key} label={label} hint="One item per line; up to 50 items.">
+              <textarea
+                maxLength={10050}
+                name={key}
+                onChange={(event) =>
+                  setContextText((current) => ({
+                    ...current,
+                    [key]: event.target.value,
+                  }))
+                }
+                rows={3}
+                value={contextText[key]}
+              />
+            </Field>
+          ))}
+        </div>
+        <div className="form-actions">
+          <button
+            className="button button-primary"
+            disabled={saving || !hasChanges}
+            type="submit"
+          >
+            {saving ? "Saving…" : "Save profile"}
+          </button>
+          <button
+            className="button button-secondary"
+            disabled={saving}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+interface AvailabilityDraft {
+  weekday: string;
+  startTime: string;
+  endTime: string;
+  timezone: string;
+  slotDurationMinutes: string;
+  effectiveFrom?: string;
+  effectiveUntil?: string;
+}
+
+function availabilityDraft(slot: WeeklyAvailability): AvailabilityDraft {
+  return {
+    weekday: String(slot.weekday),
+    startTime: slot.startTime,
+    endTime: slot.endTime,
+    timezone: slot.timezone,
+    slotDurationMinutes: String(slot.slotDurationMinutes),
+    effectiveFrom: slot.effectiveFrom,
+    effectiveUntil: slot.effectiveUntil,
+  };
+}
+
+function availabilityHasValues(slot: AvailabilityDraft): boolean {
+  return Boolean(
+    slot.weekday ||
+      slot.startTime ||
+      slot.endTime ||
+      slot.timezone ||
+      slot.slotDurationMinutes,
+  );
+}
+
+function ClinicianProfileEditor({
+  profile,
+  onCancel,
+  onSave,
+}: {
+  profile: ClinicianProfile;
+  onCancel: () => void;
+  onSave: (update: ClinicianProfileUpdate) => Promise<void>;
+}) {
+  const initial = useMemo(
+    () => ({
+      displayName: profile.displayName,
+      specialty: profile.specialty,
+      experienceYears:
+        profile.experienceYears === undefined
+          ? ""
+          : String(profile.experienceYears),
+      bio: profile.bio ?? "",
+      feeMinor: profile.feeMinor === undefined ? "" : String(profile.feeMinor),
+      currency: profile.currency,
+    }),
+    [profile],
+  );
+  const initialAvailability = useMemo(
+    () => profile.weeklyAvailability.map(availabilityDraft),
+    [profile.weeklyAvailability],
+  );
+  const [form, setForm] = useState(initial);
+  const [availability, setAvailability] = useState(initialAvailability);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const availabilityChanged =
+    JSON.stringify(availability) !== JSON.stringify(initialAvailability);
+  const formChanged =
+    form.displayName !== initial.displayName ||
+    form.specialty !== initial.specialty ||
+    form.experienceYears !== initial.experienceYears ||
+    form.bio !== initial.bio ||
+    form.feeMinor !== initial.feeMinor ||
+    form.currency !== initial.currency;
+  const hasChanges = formChanged || availabilityChanged;
+
+  function changeForm(field: keyof typeof initial, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function changeAvailability(
+    index: number,
+    field: keyof AvailabilityDraft,
+    value: string,
+  ) {
+    setAvailability((current) =>
+      current.map((slot, slotIndex) =>
+        slotIndex === index ? { ...slot, [field]: value } : slot,
+      ),
+    );
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    const update: ClinicianProfileUpdate = {};
+    const displayName = form.displayName.trim();
+    const specialty = form.specialty.trim();
+    if (displayName.length < 2 || displayName.length > 100) {
+      setError("Display name must be between 2 and 100 characters.");
+      return;
+    }
+    if (specialty.length < 2 || specialty.length > 100) {
+      setError("Specialty must be between 2 and 100 characters.");
+      return;
+    }
+    if (displayName !== initial.displayName) {
+      update.displayName = displayName;
+    }
+    if (specialty !== initial.specialty) {
+      update.specialty = specialty;
+    }
+
+    if (form.experienceYears !== initial.experienceYears) {
+      if (form.experienceYears.trim() === "" && initial.experienceYears !== "") {
+        setError("Enter 0 instead of clearing experience; the current API does not support removing it.");
+        return;
+      }
+      const years = Number(form.experienceYears);
+      if (!Number.isInteger(years) || years < 0 || years > 80) {
+        setError("Experience must be a whole number from 0 to 80.");
+        return;
+      }
+      update.experienceYears = years;
+    }
+
+    if (form.bio !== initial.bio) {
+      if (form.bio.trim().length > 2000) {
+        setError("Biography must be 2,000 characters or fewer.");
+        return;
+      }
+      update.bio = form.bio.trim();
+    }
+
+    if (form.feeMinor !== initial.feeMinor) {
+      if (form.feeMinor.trim() === "" && initial.feeMinor !== "") {
+        setError("Enter 0 instead of clearing the fee; the current API does not support removing it.");
+        return;
+      }
+      const feeMinor = Number(form.feeMinor);
+      if (!Number.isInteger(feeMinor) || feeMinor < 0) {
+        setError("Consultation fee must be a non-negative whole number.");
+        return;
+      }
+      update.feeMinor = feeMinor;
+    }
+
+    const currency = form.currency.trim().toUpperCase();
+    if (currency.length !== 3) {
+      setError("Currency must be a three-letter code.");
+      return;
+    }
+    if (currency !== initial.currency) {
+      update.currency = currency;
+    }
+
+    const rows = availability.filter(availabilityHasValues);
+    if (rows.length > 14) {
+      setError("You can add up to 14 weekly availability entries.");
+      return;
+    }
+    const incompleteRow = rows.some(
+      (slot) =>
+        !slot.weekday ||
+        !slot.startTime ||
+        !slot.endTime ||
+        !slot.timezone.trim() ||
+        !slot.slotDurationMinutes,
+    );
+    if (incompleteRow) {
+      setError("Complete each availability entry or remove the empty row.");
+      return;
+    }
+
+    const weeklyAvailability: WeeklyAvailability[] = rows.map((slot) => ({
+      weekday: Number(slot.weekday),
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      timezone: slot.timezone.trim(),
+      slotDurationMinutes: Number(slot.slotDurationMinutes),
+      ...(slot.effectiveFrom ? { effectiveFrom: slot.effectiveFrom } : {}),
+      ...(slot.effectiveUntil ? { effectiveUntil: slot.effectiveUntil } : {}),
+    }));
+
+    if (weeklyAvailability.length !== rows.length) {
+      setError("Availability entries are invalid.");
+      return;
+    }
+    for (const slot of weeklyAvailability) {
+      if (
+        slot.weekday < 0 ||
+        slot.weekday > 6 ||
+        slot.startTime >= slot.endTime ||
+        !Number.isInteger(slot.slotDurationMinutes) ||
+        slot.slotDurationMinutes < 1 ||
+        slot.slotDurationMinutes > 240
+      ) {
+        setError("Check each availability day, time range, and slot duration.");
+        return;
+      }
+    }
+
+    const cleanedAvailability = rows.map((slot) => ({
+      ...slot,
+      weekday: String(Number(slot.weekday)),
+      timezone: slot.timezone.trim(),
+      slotDurationMinutes: String(Number(slot.slotDurationMinutes)),
+    }));
+    if (
+      JSON.stringify(cleanedAvailability) !==
+      JSON.stringify(initialAvailability)
+    ) {
+      update.weeklyAvailability = weeklyAvailability;
+    }
+
+    if (Object.keys(update).length === 0) {
+      setError("Make a change before saving.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await onSave(update);
+    } catch (saveError) {
+      setError(getErrorMessage(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="content-narrow">
+      <button className="text-button back-link" type="button" onClick={onCancel}>
+        ← Back to dashboard
+      </button>
+      <p className="eyebrow">Clinician profile</p>
+      <h1>Edit your profile</h1>
+      <p className="lead">
+        Credential and verification details are protected and cannot be changed
+        here.
+      </p>
+      {error ? <Alert>{error}</Alert> : null}
+      <form className="panel form-panel" onSubmit={submit}>
+        <div className="form-grid">
+          <Field label="Display name">
+            <input
+              maxLength={100}
+              minLength={2}
+              onChange={(event) => changeForm("displayName", event.target.value)}
+              required
+              value={form.displayName}
+            />
+          </Field>
+          <Field label="Specialty">
+            <input
+              maxLength={100}
+              minLength={2}
+              onChange={(event) => changeForm("specialty", event.target.value)}
+              required
+              value={form.specialty}
+            />
+          </Field>
+          <Field label="Experience in years">
+            <input
+              max={80}
+              min={0}
+              onChange={(event) =>
+                changeForm("experienceYears", event.target.value)
+              }
+              type="number"
+              value={form.experienceYears}
+            />
+          </Field>
+          <Field label="Consultation fee (minor currency units)">
+            <input
+              min={0}
+              onChange={(event) => changeForm("feeMinor", event.target.value)}
+              type="number"
+              value={form.feeMinor}
+            />
+          </Field>
+          <Field label="Currency">
+            <input
+              maxLength={3}
+              minLength={3}
+              onChange={(event) => changeForm("currency", event.target.value)}
+              value={form.currency}
+            />
+          </Field>
+          <Field label="Biography">
+            <textarea
+              maxLength={2000}
+              onChange={(event) => changeForm("bio", event.target.value)}
+              rows={5}
+              value={form.bio}
+            />
+          </Field>
+        </div>
+        <div className="form-divider">
+          <div className="section-heading">
+            <div>
+              <h2>Weekly availability</h2>
+              <p>Choose a day, time range, timezone, and slot length.</p>
+            </div>
+            <button
+              className="button button-secondary"
+              disabled={availability.length >= 14}
+              onClick={() =>
+                setAvailability((current) => [
+                  ...current,
+                  {
+                    weekday: "",
+                    startTime: "",
+                    endTime: "",
+                    timezone: "",
+                    slotDurationMinutes: "",
+                  },
+                ])
+              }
+              type="button"
+            >
+              Add hours
+            </button>
+          </div>
+        </div>
+        {availability.length === 0 ? (
+          <p className="empty-state">No availability added.</p>
+        ) : (
+          <div className="availability-editor">
+            {availability.map((slot, index) => (
+              <fieldset className="availability-row" key={index}>
+                <legend>Availability {index + 1}</legend>
+                <Field label="Day">
+                  <select
+                    onChange={(event) =>
+                      changeAvailability(index, "weekday", event.target.value)
+                    }
+                    value={slot.weekday}
+                  >
+                    <option value="">Select a day</option>
+                    {weekdays.map((day, weekday) => (
+                      <option key={day} value={weekday}>
+                        {day}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Start time">
+                  <input
+                    onChange={(event) =>
+                      changeAvailability(index, "startTime", event.target.value)
+                    }
+                    type="time"
+                    value={slot.startTime}
+                  />
+                </Field>
+                <Field label="End time">
+                  <input
+                    onChange={(event) =>
+                      changeAvailability(index, "endTime", event.target.value)
+                    }
+                    type="time"
+                    value={slot.endTime}
+                  />
+                </Field>
+                <Field label="Timezone">
+                  <input
+                    onChange={(event) =>
+                      changeAvailability(index, "timezone", event.target.value)
+                    }
+                    placeholder="e.g. Asia/Kolkata"
+                    value={slot.timezone}
+                  />
+                </Field>
+                <Field label="Slot duration in minutes">
+                  <input
+                    max={240}
+                    min={1}
+                    onChange={(event) =>
+                      changeAvailability(
+                        index,
+                        "slotDurationMinutes",
+                        event.target.value,
+                      )
+                    }
+                    type="number"
+                    value={slot.slotDurationMinutes}
+                  />
+                </Field>
+                <button
+                  className="text-button remove-slot"
+                  onClick={() =>
+                    setAvailability((current) =>
+                      current.filter((_, slotIndex) => slotIndex !== index),
+                    )
+                  }
+                  type="button"
+                >
+                  Remove this entry
+                </button>
+              </fieldset>
+            ))}
+          </div>
+        )}
+        <section className="protected-fields" aria-label="Protected information">
+          <h2>Protected credential information</h2>
+          <p>
+            License type, number, jurisdiction, verification status, approval
+            details, role, account status, and profile completion are managed by
+            CuraLink and are not editable here.
+          </p>
+        </section>
+        <div className="form-actions">
+          <button
+            className="button button-primary"
+            disabled={saving || !hasChanges}
+            type="submit"
+          >
+            {saving ? "Saving…" : "Save profile"}
+          </button>
+          <button
+            className="button button-secondary"
+            disabled={saving}
+            onClick={onCancel}
+            type="button"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function RegistrationUnavailable({
+  message,
+  onBack,
+}: {
+  message: string;
+  onBack: () => void;
+}) {
+  return (
+    <section className="content-narrow">
+      <button className="text-button back-link" type="button" onClick={onBack}>
+        ← Back to role selection
+      </button>
+      <p className="eyebrow">Account setup</p>
+      <h1>Finish setting up your account</h1>
+      <Alert>{message}</Alert>
+    </section>
+  );
+}
+
+function MissingProfile({ role }: { role: ProductRole }) {
+  return (
+    <section className="content-narrow">
+      <p className="eyebrow">{role === "patient" ? "Patient" : "Clinician"} profile</p>
+      <h1>Your profile is not available yet</h1>
+      <p className="lead">
+        CuraLink could not find a profile for this account. Refresh the page to
+        try again.
+      </p>
+    </section>
+  );
+}
+
+export default function CuraLinkApp() {
+  const { data: session, status: sessionStatus } = useSession();
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [accountError, setAccountError] = useState("");
+  const [signInPending, setSignInPending] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [selectedRole, setSelectedRole] = useState<ProductRole | null>(null);
+  const [privacyNotice, setPrivacyNotice] = useState<PrivacyNotice | null>(null);
+  const [privacyNoticeError, setPrivacyNoticeError] = useState("");
+  const [loadingNotice, setLoadingNotice] = useState(false);
+  const [registrationError, setRegistrationError] = useState("");
+  const [registering, setRegistering] = useState(false);
+  const [clinicianRegistration, setClinicianRegistration] =
+    useState<ClinicianRegistrationForm>({
+      displayName: "",
+      specialty: "",
+      licenseType: "",
+      licenseNumber: "",
+      licenseJurisdiction: "",
+    });
+  const [editing, setEditing] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const refreshCurrentUser = useCallback(async () => {
+    setLoadingUser(true);
+    setAccountError("");
+    try {
+      const user = await getCurrentUser();
+      setCurrentUser(user);
+      return user;
+    } catch (error) {
+      setCurrentUser(null);
+      setAccountError(getErrorMessage(error));
+      throw error;
+    } finally {
+      setLoadingUser(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (sessionStatus === "authenticated") {
+      void refreshCurrentUser().catch(() => undefined);
+      return;
+    }
+    if (sessionStatus === "unauthenticated") {
+      setCurrentUser(null);
+      setLoadingUser(false);
+      setAccountError("");
+    } else {
+      setLoadingUser(true);
+    }
+  }, [refreshCurrentUser, sessionStatus]);
+
+  async function beginSignIn() {
+    setSignInPending(true);
+    setAuthError("");
+    try {
+      await signIn("google", { callbackUrl: "/" });
+    } catch (error) {
+      setAuthError(getErrorMessage(error));
+      setSignInPending(false);
+    }
+  }
+
+  async function beginSignOut() {
+    setSigningOut(true);
+    setAuthError("");
+    try {
+      await signOut({ callbackUrl: "/" });
+    } catch (error) {
+      setAuthError(getErrorMessage(error));
+      setSigningOut(false);
+    }
+  }
+
+  async function selectRole(role: ProductRole) {
+    setSelectedRole(role);
+    setPrivacyNotice(null);
+    setPrivacyNoticeError("");
+    setRegistrationError("");
+    setLoadingNotice(true);
+    try {
+      setPrivacyNotice(await getPrivacyNotice());
+    } catch (error) {
+      setPrivacyNoticeError(
+        error instanceof ApiError && error.status === 503
+          ? PRIVACY_NOTICE_UNAVAILABLE_MESSAGE
+          : getErrorMessage(error),
+      );
+    } finally {
+      setLoadingNotice(false);
+    }
+  }
+
+  function returnToRoleSelection() {
+    setSelectedRole(null);
+    setPrivacyNotice(null);
+    setPrivacyNoticeError("");
+    setRegistrationError("");
+    setClinicianRegistration({
+      displayName: "",
+      specialty: "",
+      licenseType: "",
+      licenseNumber: "",
+      licenseJurisdiction: "",
+    });
+  }
+
+  async function submitPatientRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!privacyNotice) {
+      setRegistrationError(PRIVACY_NOTICE_UNAVAILABLE_MESSAGE);
+      return;
+    }
+    setRegistering(true);
+    setRegistrationError("");
+    try {
+      await registerPatient(privacyNotice.version);
+      await refreshCurrentUser();
+      setSelectedRole(null);
+    } catch (error) {
+      setRegistrationError(getErrorMessage(error));
+    } finally {
+      setRegistering(false);
+    }
+  }
+
+  async function submitClinicianRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!privacyNotice) {
+      setRegistrationError(PRIVACY_NOTICE_UNAVAILABLE_MESSAGE);
+      return;
+    }
+
+    const cleanFields: ClinicianRegistrationForm = {
+      displayName: clinicianRegistration.displayName.trim(),
+      specialty: clinicianRegistration.specialty.trim(),
+      licenseType: clinicianRegistration.licenseType.trim(),
+      licenseNumber: clinicianRegistration.licenseNumber.trim(),
+      licenseJurisdiction: clinicianRegistration.licenseJurisdiction.trim(),
+    };
+    const missingField = Object.values(cleanFields).some((value) => !value);
+    if (missingField) {
+      setRegistrationError("Complete all required clinician registration fields.");
+      return;
+    }
+    if (
+      cleanFields.displayName.length < 2 ||
+      cleanFields.specialty.length < 2
+    ) {
+      setRegistrationError(
+        "Display name and specialty must each be at least 2 characters.",
+      );
+      return;
+    }
+
+    setRegistering(true);
+    setRegistrationError("");
+    try {
+      await registerClinician({
+        ...cleanFields,
+        privacyNoticeVersion: privacyNotice.version,
+      });
+      await refreshCurrentUser();
+      setSelectedRole(null);
+    } catch (error) {
+      setRegistrationError(getErrorMessage(error));
+    } finally {
+      setRegistering(false);
+    }
+  }
+
+  async function savePatientProfile(update: PatientProfileUpdate) {
+    setSuccessMessage("");
+    await updatePatientProfile(update);
+    await refreshCurrentUser();
+    setEditing(false);
+    setSuccessMessage("Your profile has been updated.");
+  }
+
+  async function saveClinicianProfile(update: ClinicianProfileUpdate) {
+    setSuccessMessage("");
+    await updateClinicianProfile(update);
+    await refreshCurrentUser();
+    setEditing(false);
+    setSuccessMessage("Your profile has been updated.");
+  }
+
+  if (sessionStatus === "loading") {
+    return (
+      <main className="centered-page">
+        <LoadingPanel message="Checking your sign-in…" />
+      </main>
+    );
+  }
+
+  if (sessionStatus === "unauthenticated") {
+    return (
+      <SignInScreen
+        pending={signInPending}
+        error={authError}
+        onSignIn={() => void beginSignIn()}
+      />
+    );
+  }
+
+  if (loadingUser && !currentUser) {
+    return (
+      <main className="centered-page">
+        <LoadingPanel message="Loading your CuraLink profile…" />
+      </main>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <main className="centered-page">
+        <section className="panel message-panel">
+          <p className="eyebrow">CuraLink</p>
+          <h1>We could not load your account</h1>
+          <Alert>{accountError || "Please try again."}</Alert>
+          <button
+            className="button button-primary"
+            onClick={() => void refreshCurrentUser().catch(() => undefined)}
+            type="button"
+          >
+            Try again
+          </button>
+          <button
+            className="text-button"
+            onClick={() => void beginSignOut()}
+            type="button"
+          >
+            Sign out
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  const signedInImage = session?.user?.image ?? currentUser.image;
+  const frameProps = {
+    user: currentUser,
+    image: signedInImage,
+    onSignOut: () => void beginSignOut(),
+    signingOut,
+    authError,
+  };
+
+  if (currentUser.role === "unassigned") {
+    return (
+      <AppFrame {...frameProps}>
+        {selectedRole ? (
+          loadingNotice ? (
+            <section className="content-narrow">
+              <LoadingPanel message="Checking registration availability…" />
+            </section>
+          ) : !privacyNotice ? (
+            <RegistrationUnavailable
+              message={privacyNoticeError || PRIVACY_NOTICE_UNAVAILABLE_MESSAGE}
+              onBack={returnToRoleSelection}
+            />
+          ) : selectedRole === "patient" ? (
+            <RegistrationLayout
+              title="Patient registration"
+              description="Review the configured CuraLink Privacy Notice before completing your patient registration."
+              notice={privacyNotice}
+              error={registrationError || privacyNoticeError}
+              pending={registering}
+              onBack={returnToRoleSelection}
+              onSubmit={(event) => void submitPatientRegistration(event)}
+            />
+          ) : (
+            <RegistrationLayout
+              title="Clinician registration"
+              description="Enter your professional details to create a clinician profile. New clinician profiles remain pending verification."
+              notice={privacyNotice}
+              error={registrationError || privacyNoticeError}
+              pending={registering}
+              onBack={returnToRoleSelection}
+              onSubmit={(event) => void submitClinicianRegistration(event)}
+            >
+              <ClinicianRegistrationFields
+                value={clinicianRegistration}
+                onChange={(field, value) =>
+                  setClinicianRegistration((current) => ({
+                    ...current,
+                    [field]: value,
+                  }))
+                }
+              />
+              <p className="small-muted">
+                Verification status starts as pending and is managed by CuraLink.
+              </p>
+            </RegistrationLayout>
+          )
+        ) : (
+          <RoleSelection onSelect={(role) => void selectRole(role)} />
+        )}
+      </AppFrame>
+    );
+  }
+
+  if (currentUser.onboardingStatus !== "complete") {
+    return (
+      <AppFrame {...frameProps}>
+        <section className="content-narrow">
+          <p className="eyebrow">Account setup</p>
+          <h1>Your account setup is incomplete</h1>
+          <p className="lead">
+            CuraLink could not resume registration for this already-assigned
+            role. Refresh your account information or sign out and try again.
+          </p>
+          <button
+            className="button button-primary"
+            onClick={() => void refreshCurrentUser().catch(() => undefined)}
+            type="button"
+          >
+            Refresh account
+          </button>
+        </section>
+      </AppFrame>
+    );
+  }
+
+  if (currentUser.role === "patient") {
+    if (!currentUser.profile || currentUser.profile.type !== "patient") {
+      return (
+        <AppFrame {...frameProps}>
+          <MissingProfile role="patient" />
+        </AppFrame>
+      );
+    }
+
+    return (
+      <AppFrame {...frameProps}>
+        {editing ? (
+          <PatientProfileEditor
+            key={currentUser.id}
+            profile={currentUser.profile}
+            onCancel={() => setEditing(false)}
+            onSave={savePatientProfile}
+          />
+        ) : (
+          <PatientDashboard
+            user={currentUser}
+            profile={currentUser.profile}
+            onEdit={() => {
+              setSuccessMessage("");
+              setEditing(true);
+            }}
+            successMessage={successMessage}
+          />
+        )}
+      </AppFrame>
+    );
+  }
+
+  if (currentUser.role === "clinician") {
+    if (!currentUser.profile || currentUser.profile.type !== "clinician") {
+      return (
+        <AppFrame {...frameProps}>
+          <MissingProfile role="clinician" />
+        </AppFrame>
+      );
+    }
+
+    return (
+      <AppFrame {...frameProps}>
+        {editing ? (
+          <ClinicianProfileEditor
+            key={currentUser.id}
+            profile={currentUser.profile}
+            onCancel={() => setEditing(false)}
+            onSave={saveClinicianProfile}
+          />
+        ) : (
+          <ClinicianDashboard
+            user={currentUser}
+            profile={currentUser.profile}
+            onEdit={() => {
+              setSuccessMessage("");
+              setEditing(true);
+            }}
+            successMessage={successMessage}
+          />
+        )}
+      </AppFrame>
+    );
+  }
+
+  return (
+    <AppFrame {...frameProps}>
+      <section className="content-narrow">
+        <p className="eyebrow">CuraLink</p>
+        <h1>This account type is not available in the profile experience yet.</h1>
+      </section>
+    </AppFrame>
+  );
+}

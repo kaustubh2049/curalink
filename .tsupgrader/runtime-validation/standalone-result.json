@@ -1,0 +1,192 @@
+{
+  "planHash": "7d882106a948f3054337dae42b98ea6db8bee42ac574d7569a92706d749b3963",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-02T18:44:05.1801932Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 134829,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "typecheck",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E curalink@0.1.0 typecheck\r\n\u003E tsc --noEmit\r\n\r\n",
+        "durationMs": 2810
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E curalink@0.1.0 test\r\n\u003E vitest run\r\n\r\n\r\n\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m \u001B[36mv3.2.4 \u001B[39m\u001B[90mC:/Users/Kaustubh/Desktop/curalink\u001B[39m\r\n\r\n \u001B[32m\u2713\u001B[39m tests/unit/logging.test.ts \u001B[2m(\u001B[22m\u001B[2m1 test\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 9\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/unit/validation.test.ts \u001B[2m(\u001B[22m\u001B[2m7 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 25\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/unit/errors.test.ts \u001B[2m(\u001B[22m\u001B[2m2 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 21\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/unit/guards.test.ts \u001B[2m(\u001B[22m\u001B[2m5 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 16\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/integration/privacy-notice.test.ts \u001B[2m(\u001B[22m\u001B[2m6 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 33\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/integration/mongodb.test.ts \u001B[2m(\u001B[22m\u001B[2m2 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[33m 1656\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m tests/integration/profile-routes.test.ts \u001B[2m(\u001B[22m\u001B[2m27 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[33m 1610\u001B[2mms\u001B[22m\u001B[39m\r\n\r\n\u001B[2m Test Files \u001B[22m \u001B[1m\u001B[32m7 passed\u001B[39m\u001B[22m\u001B[90m (7)\u001B[39m\r\n\u001B[2m      Tests \u001B[22m \u001B[1m\u001B[32m50 passed\u001B[39m\u001B[22m\u001B[90m (50)\u001B[39m\r\n\u001B[2m   Start at \u001B[22m 00:13:15\r\n\u001B[2m   Duration \u001B[22m 5.83s\u001B[2m (transform 1.16s, setup 0ms, collect 11.46s, tests 3.37s, environment 7ms, prepare 3.07s)\u001B[22m\r\n\r\n",
+        "durationMs": 7339,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 50,
+          "testsPassed": 50,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E curalink@0.1.0 lint\r\n\u003E eslint\r\n\r\n",
+        "durationMs": 7621
+      },
+      {
+        "name": "production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E curalink@0.1.0 build\r\n\u003E next build --turbopack\r\n\r\n   \u25B2 Next.js 15.5.29 (Turbopack)\r\n   - Environments: .env.local\r\n\r\n   Creating an optimized production build ...\r\n \u2713 Finished writing to disk in 81ms\r\n \u2713 Compiled successfully in 4.7s\r\n   Linting and checking validity of types ...\r\n   Collecting page data ...\r\n   Generating static pages (0/12) ...\r\n   Generating static pages (3/12) \r\n   Generating static pages (6/12) \r\n   Generating static pages (9/12) \r\n \u2713 Generating static pages (12/12)\r\n   Finalizing page optimization ...\r\n   Collecting build traces ...\r\n\r\nRoute (app)                            Size  First Load JS\r\n\u250C \u25CB /                               16.3 kB         140 kB\r\n\u251C \u25CB /_not-found                         0 B         124 kB\r\n\u251C \u0192 /api/auth/[...nextauth]             0 B            0 B\r\n\u251C \u0192 /api/health/db                      0 B            0 B\r\n\u251C \u0192 /api/v1/me                          0 B            0 B\r\n\u251C \u0192 /api/v1/me/clinician-profile        0 B            0 B\r\n\u251C \u0192 /api/v1/me/patient-profile          0 B            0 B\r\n\u251C \u0192 /api/v1/privacy-notice              0 B            0 B\r\n\u251C \u0192 /api/v1/registration/clinician      0 B            0 B\r\n\u2514 \u0192 /api/v1/registration/patient        0 B            0 B\r\n\u002B First Load JS shared by all        129 kB\r\n  \u251C chunks/248d3fbcf45b67b3.js      22.3 kB\r\n  \u251C chunks/ae0b2d48db50b14d.js      17.3 kB\r\n  \u251C chunks/b1d2641cd8a4d03b.js      59.2 kB\r\n  \u2514 other shared chunks (total)     30.6 kB\r\n\r\n\r\n\u25CB  (Static)   prerendered as static content\r\n\u0192  (Dynamic)  server-rendered on demand\r\n\r\n",
+        "durationMs": 24476
+      },
+      {
+        "name": "home-route-200",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml lang=\u0022en\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/chunks/%5Broot-of-the-server%5D__0f0ba101._.css\u0022 data-precedence=\u0022next_static/chunks/[root-of-the-server]__0f0ba101._.css\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_57d40746._.js\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_next-devtools_index_a9cb0712.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_5150ccfd._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_client_cf1d9188._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_b0daae9a._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_%40swc_helpers_cjs_b3dc30d6._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/_a0ff3932._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/turbopack-_cdba956c._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_8db7fb1f._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_app_favicon_ico_mjs_243aa161._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/_99151ced._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_app_layout_tsx_0a548d63._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_9f41b3b1._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_ca46732d._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_app_page_tsx_e11b1155._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_client_components_builtin_global-error_e11b1155.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cmeta name=\u0022next-size-adjust\u0022 content=\u0022\u0022/\u003E\u003Ctitle\u003ECuraLink\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022Your CuraLink patient and clinician profile.\u0022/\u003E\u003Clink rel=\u0022icon\u0022 href=\u0022/favicon.ico?favicon.0b3bf435.ico\u0022 sizes=\u0022256x256\u0022 type=\u0022image/x-icon\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_build_polyfills_polyfill-nomodule.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody class=\u0022geist_a71539c9-module__T19VSG__variable geist_mono_8d43a2aa-module__8Li5zG__variable antialiased\u0022\u003E\u003Cdiv hidden=\u0022\u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C/div\u003E\u003Cmain class=\u0022centered-page\u0022\u003E\u003Cdiv class=\u0022loading-state\u0022 role=\u0022status\u0022 aria-live=\u0022polite\u0022\u003E\u003Cdiv class=\u0022loading-mark\u0022 aria-hidden=\u0022true\u0022\u003E\u003C/div\u003E\u003Cp\u003EChecking your sign-in\u2026\u003C/p\u003E\u003C/div\u003E\u003C/main\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003Cscript src=\u0022/_next/static/chunks/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_57d40746._.js\u0022 id=\u0022_R_\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript\u003E(self.__next_f=self.__next_f||[]).push([0])\u003C/script\u003E\u003Cscript\u003Eself.__next_f.push([1,\u00227:I[\\\u0022[project]/node_modules/next/dist/next-devtools/userspace/app/segment-explorer-node.js [app-client] (ecmascript)\\\u0022,[\\\u0022/_next/static/chunks/node_modules_next_dist_8db7fb1f._.js\\\u0022,\\\u0022/_next/static/chunks/src_app_favicon_ico_mjs_243aa161._.js\\\u0022],\\\u0022SegmentViewNode\\\u0022]\\n9:\\\u0022$Sreact.fragment\\\u0022\\n1a:I[\\\u0022[project]/src/app/providers.tsx [app-client] (ecmascript)\\\u0022,[\\\u0022/_next/static/chunks/_99151ced._.js\\\u0022,\\\u0022/_next/static/chunks/src_app_layout_tsx_0a548d63._.js\\\u0022],\\\u0022default\\\u0022]\\n1c:I[\\\u0022[project]/node_modules/next/dist/client/components/layout-router.js [app-client] (ecmascript)\\\u0022,[\\\u0022/_next/static/chunks/node_modules_next_dist_8db7fb1f._.js\\\u0022,\\\u0022/_next/static/chunks/src_app_favicon_ico_mjs_243aa161._.js\\\u0022],\\\u0022default\\\u0022]\\n1e:I[\\\u0022[project]/node_modules/next/dist/client/components/render-from-template-context.js [app-client] (ecmascript)\\\u0022,[\\\u0022/_next/static/chunks/node_modules_next_dist_8db7fb1f._.js\\\u0022,\\\u0022/_next/static/chunks/src_app_favicon_ico_mjs_243aa161._.js\\\u0022],\\\u0022default\\\u0022]\\n33:I[\\\u0022[project]/src/components/curalink-app.tsx [app-client] (ecmascript)\\\u0022,[\\\u0022/_next/static/chunks/_99151ced._.js\\\u0022,\\\u0022/_next/static/chunks/src_app_layout_tsx_0a548d63._.js\\\u0022,\\\u0022/_next/static/chunks/src_9f41b3b1._.js\\\u0022,\\\u0022/_next/static/chunks/node_modules_ca46732d._.js\\\u0022,\\\u0022/_next/s\n\u2026[truncated]",
+        "durationMs": 8861
+      },
+      {
+        "name": "privacy-notice-registration-gate-503",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 503\n{\u0022success\u0022:false,\u0022code\u0022:\u0022DEPENDENCY_UNAVAILABLE\u0022,\u0022message\u0022:\u0022Registration is temporarily unavailable because the CuraLink Privacy Notice has not yet been configured. Please try again later.\u0022,\u0022correlationId\u0022:\u0022e99e902f-0f9c-4ba4-a065-3f8a66a6a9cc\u0022}\n--- server output ---\n\r\n\u003E curalink@0.1.0 dev\r\n\u003E next dev --turbopack --hostname 127.0.0.1\r\n\r\n",
+        "durationMs": 1908
+      }
+    ],
+    "executions": [
+      {
+        "source": "setup[0]",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "ci"
+        ],
+        "cwd": "C:\\Users\\Kaustubh\\Desktop\\curalink",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "typecheck",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "typecheck"
+        ],
+        "cwd": "C:\\Users\\Kaustubh\\Desktop\\curalink",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\Kaustubh\\Desktop\\curalink",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "lint",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "lint"
+        ],
+        "cwd": "C:\\Users\\Kaustubh\\Desktop\\curalink",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "production-build",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\Kaustubh\\Desktop\\curalink",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "home-route-200",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "dev",
+          "--",
+          "--hostname",
+          "127.0.0.1"
+        ],
+        "cwd": "C:\\Users\\Kaustubh\\Desktop\\curalink",
+        "env": {
+          "CURALINK_PRIVACY_NOTICE_VERSION": "",
+          "CURALINK_PRIVACY_NOTICE_TEXT": ""
+        },
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "privacy-notice-registration-gate-503",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "dev",
+          "--",
+          "--hostname",
+          "127.0.0.1"
+        ],
+        "cwd": "C:\\Users\\Kaustubh\\Desktop\\curalink",
+        "env": {
+          "CURALINK_PRIVACY_NOTICE_VERSION": "",
+          "CURALINK_PRIVACY_NOTICE_TEXT": ""
+        },
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}
