@@ -51,27 +51,9 @@
       "kind": "http-probe",
       "startCommand": "npm",
       "startArgs": ["run", "dev", "--", "--hostname", "127.0.0.1"],
-      "env": {
-        "CURALINK_PRIVACY_NOTICE_VERSION": "",
-        "CURALINK_PRIVACY_NOTICE_TEXT": ""
-      },
       "url": "http://127.0.0.1:3000/",
       "verificationMethod": "http-status",
       "expected": "200",
-      "timeoutSeconds": 120
-    },
-    {
-      "name": "privacy-notice-registration-gate-503",
-      "kind": "http-probe",
-      "startCommand": "npm",
-      "startArgs": ["run", "dev", "--", "--hostname", "127.0.0.1"],
-      "env": {
-        "CURALINK_PRIVACY_NOTICE_VERSION": "",
-        "CURALINK_PRIVACY_NOTICE_TEXT": ""
-      },
-      "url": "http://127.0.0.1:3000/api/v1/privacy-notice",
-      "verificationMethod": "http-status",
-      "expected": "503",
       "timeoutSeconds": 120
     }
   ]

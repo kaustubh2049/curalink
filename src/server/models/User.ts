@@ -25,9 +25,6 @@ export interface IUser {
   onboardingStatus: OnboardingStatus;
   status: UserStatus;
 
-  privacyNoticeVersion?: string;
-  privacyNoticeAcceptedAt?: Date;
-
   aiProcessingConsentVersion?: string;
   aiProcessingConsentAcceptedAt?: Date;
   aiProcessingConsentRevokedAt?: Date;
@@ -83,9 +80,6 @@ const UserSchema = new Schema<IUser>(
       default: "active",
       required: true,
     },
-
-    privacyNoticeVersion: String,
-    privacyNoticeAcceptedAt: Date,
 
     aiProcessingConsentVersion: String,
     aiProcessingConsentAcceptedAt: Date,

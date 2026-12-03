@@ -34,9 +34,6 @@ export interface IUser {
   onboardingStatus: OnboardingStatus;
   status: UserStatus;
 
-  privacyNoticeVersion?: string;
-  privacyNoticeAcceptedAt?: Date;
-
   aiProcessingConsentVersion?: string;
   aiProcessingConsentAcceptedAt?: Date;
   aiProcessingConsentRevokedAt?: Date;
@@ -92,9 +89,6 @@ const UserSchema = new Schema<IUser>(
       default: "active",
       required: true,
     },
-
-    privacyNoticeVersion: String,
-    privacyNoticeAcceptedAt: Date,
 
     aiProcessingConsentVersion: String,
     aiProcessingConsentAcceptedAt: Date,
@@ -418,15 +412,8 @@ export default ClinicianProfile;
 ```ts
 import { z } from "zod";
 
-export const patientRegistrationSchema = z
-  .object({
-    privacyNoticeVersion: z.string().trim().min(1).max(50),
-  })
-  .strict();
-
 export const clinicianRegistrationSchema = z
   .object({
-    privacyNoticeVersion: z.string().trim().min(1).max(50),
     displayName: z.string().trim().min(2).max(100),
     specialty: z.string().trim().min(2).max(100),
     licenseType: z.string().trim().min(2).max(50),

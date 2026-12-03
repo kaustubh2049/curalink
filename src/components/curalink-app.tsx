@@ -6,10 +6,8 @@ import { signIn, signOut, useSession } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ApiError,
   getCurrentUser,
   getErrorMessage,
-  getPrivacyNotice,
   registerClinician,
   registerPatient,
   updateClinicianProfile,
@@ -24,8 +22,6 @@ import type {
   PatientProfileUpdate,
   WeeklyAvailability,
 } from "@/lib/api";
-import type { PrivacyNotice } from "@/lib/privacy-notice";
-import { PRIVACY_NOTICE_UNAVAILABLE_MESSAGE } from "@/lib/privacy-notice";
 
 type ProductRole = "patient" | "clinician";
 type MedicalField = keyof PatientMedicalContext;
@@ -226,39 +222,168 @@ function SignInScreen({
   onSignIn: () => void;
 }) {
   return (
-    <main className="welcome-layout">
-      <section className="welcome-copy">
-        <Link className="brand brand-large" href="/" aria-label="CuraLink home">
-          <span className="brand-mark" aria-hidden="true">
-            C
-          </span>
+    <div className="public-page">
+      <header className="landing-topbar">
+        <Link className="brand" href="/" aria-label="CuraLink home">
+          <span className="brand-mark" aria-hidden="true">+</span>
           <span>CuraLink</span>
         </Link>
-        <p className="eyebrow">Care starts with a clear connection</p>
-        <h1>A calmer way to manage your care profile.</h1>
-        <p className="lead">
-          Keep your health profile and care-practice information together in one
-          straightforward place.
-        </p>
-      </section>
-      <section className="panel sign-in-panel" aria-labelledby="sign-in-title">
-        <div className="icon-disc" aria-hidden="true">
-          +
+        <nav className="landing-nav" aria-label="Main navigation">
+          <a href="#features">Features</a>
+          <a href="#roles">For patients</a>
+          <a href="#roles">For clinicians</a>
+        </nav>
+        <div className="landing-actions">
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={onSignIn}
+            disabled={pending}
+          >
+            Sign in
+          </button>
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={onSignIn}
+            disabled={pending}
+          >
+            Get started
+          </button>
         </div>
-        <h2 id="sign-in-title">Welcome to CuraLink</h2>
-        <p>Sign in securely with your Google account to continue.</p>
-        {error ? <Alert>{error}</Alert> : null}
-        <button
-          className="button button-primary button-wide"
-          type="button"
-          onClick={onSignIn}
-          disabled={pending}
-        >
-          {pending ? "Connecting to Google…" : "Continue with Google"}
-        </button>
-        <p className="small-muted">CuraLink does not create a separate password.</p>
-      </section>
-    </main>
+      </header>
+
+      <main className="landing-content">
+        <section className="hero-grid" aria-labelledby="landing-title">
+          <div className="hero-card">
+            <span className="design-label">A more connected care experience</span>
+            <h1 id="landing-title">Your health story, all in one place.</h1>
+            <p>
+              Keep your health profile and care-practice information together
+              in one straightforward, secure place.
+            </p>
+            {error ? <Alert>{error}</Alert> : null}
+            <div className="hero-actions">
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={onSignIn}
+                disabled={pending}
+              >
+                {pending ? "Connecting to Google…" : "Continue with Google"}
+                <span aria-hidden="true">→</span>
+              </button>
+              <a className="text-button" href="#roles">Explore CuraLink</a>
+            </div>
+            <p className="small-muted">
+              Secure Google sign-in. No separate CuraLink password.
+            </p>
+          </div>
+
+          <aside className="hero-feature" aria-label="CuraLink highlights">
+            <div className="feature-highlight">
+              <span className="design-label">Made for your care journey</span>
+              <h2>One thoughtful space for patients and clinicians.</h2>
+              <p>
+                Keep profile details, health context, and professional
+                information organized in one place.
+              </p>
+            </div>
+            <div className="highlight-grid">
+              <div className="highlight-tile">
+                <span className="highlight-symbol" aria-hidden="true">+</span>
+                <strong>Personal health context</strong>
+                <span>Details you choose to add</span>
+              </div>
+              <div className="highlight-tile highlight-tile-cyan">
+                <span className="highlight-symbol" aria-hidden="true">✓</span>
+                <strong>Clinician profiles</strong>
+                <span>Professional details and availability</span>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <section className="landing-section" id="roles" aria-labelledby="roles-title">
+          <div className="landing-section-heading">
+            <div>
+              <p className="eyebrow">Designed for both sides of care</p>
+              <h2 id="roles-title">A profile that fits your role.</h2>
+            </div>
+          </div>
+          <div className="landing-role-grid">
+            <article className="landing-role-card patient-card">
+              <span className="design-label">For patients</span>
+              <h3>Your health profile, organized.</h3>
+              <p>
+                Keep your locale, region, and optional medical context together
+                and update them whenever you need.
+              </p>
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={onSignIn}
+                disabled={pending}
+              >
+                Get started <span aria-hidden="true">→</span>
+              </button>
+            </article>
+            <article className="landing-role-card clinician-card">
+              <span className="design-label">For clinicians</span>
+              <h3>Your professional details, in one workspace.</h3>
+              <p>
+                Set up your specialty, credentials, biography, and weekly
+                availability in a dedicated clinician profile.
+              </p>
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={onSignIn}
+                disabled={pending}
+              >
+                Get started <span aria-hidden="true">→</span>
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section className="landing-section" id="features" aria-labelledby="features-title">
+          <p className="eyebrow">Simple by design</p>
+          <h2 id="features-title">A clear foundation for care.</h2>
+          <div className="capability-grid">
+            <article className="capability-card">
+              <span className="capability-mark" aria-hidden="true">01</span>
+              <h3>One secure sign-in</h3>
+              <p>Use your Google account to access your CuraLink profile.</p>
+            </article>
+            <article className="capability-card">
+              <span className="capability-mark capability-coral" aria-hidden="true">02</span>
+              <h3>Health context, your choice</h3>
+              <p>Add or update optional health details in your patient profile.</p>
+            </article>
+            <article className="capability-card">
+              <span className="capability-mark capability-lavender" aria-hidden="true">03</span>
+              <h3>Clinician profile setup</h3>
+              <p>Manage professional details and weekly availability.</p>
+            </article>
+            <article className="capability-card">
+              <span className="capability-mark capability-cyan" aria-hidden="true">04</span>
+              <h3>Profile updates</h3>
+              <p>Keep personal and professional profile details current.</p>
+            </article>
+          </div>
+        </section>
+
+        <aside className="medical-disclaimer">
+          <strong>Health information:</strong> CuraLink profile tools do not
+          replace professional medical advice, diagnosis, or emergency care.
+        </aside>
+      </main>
+      <footer className="landing-footer">
+        <span>CuraLink</span>
+        <span>Your health information, in your hands.</span>
+      </footer>
+    </div>
   );
 }
 
@@ -268,8 +393,8 @@ function RoleSelection({
   onSelect: (role: ProductRole) => void;
 }) {
   return (
-    <section className="content-narrow">
-      <p className="eyebrow">One more step</p>
+    <section className="content-narrow setup-page">
+      <p className="eyebrow">Account setup · step 1 of 2</p>
       <h1>How will you use CuraLink?</h1>
       <p className="lead">
         Choose the profile that best describes you. This choice is saved when
@@ -277,56 +402,29 @@ function RoleSelection({
       </p>
       <div className="role-options">
         <button
-          className="role-option"
+          className="role-option role-option-patient"
           type="button"
           onClick={() => onSelect("patient")}
         >
-          <span className="role-icon" aria-hidden="true">
-            P
-          </span>
+          <span className="role-icon" aria-hidden="true">P</span>
           <span>
             <strong>I am a patient</strong>
             <span>Manage your personal care profile and health context.</span>
           </span>
-          <span className="role-arrow" aria-hidden="true">
-            →
-          </span>
+          <span className="role-arrow" aria-hidden="true">→</span>
         </button>
         <button
-          className="role-option"
+          className="role-option role-option-clinician"
           type="button"
           onClick={() => onSelect("clinician")}
         >
-          <span className="role-icon" aria-hidden="true">
-            C
-          </span>
+          <span className="role-icon" aria-hidden="true">C</span>
           <span>
             <strong>I am a clinician</strong>
             <span>Set up your professional profile and availability.</span>
           </span>
-          <span className="role-arrow" aria-hidden="true">
-            →
-          </span>
+          <span className="role-arrow" aria-hidden="true">→</span>
         </button>
-      </div>
-    </section>
-  );
-}
-
-function PrivacyNoticePanel({ notice }: { notice: PrivacyNotice }) {
-  return (
-    <section className="privacy-panel" aria-labelledby="privacy-title">
-      <div className="privacy-heading">
-        <div>
-          <h2 id="privacy-title">CuraLink Privacy Notice</h2>
-          <p>Version {notice.version}</p>
-        </div>
-        <span className="privacy-indicator" aria-hidden="true">
-          ✓
-        </span>
-      </div>
-      <div className="privacy-content" role="document">
-        {notice.text}
       </div>
     </section>
   );
@@ -335,7 +433,6 @@ function PrivacyNoticePanel({ notice }: { notice: PrivacyNotice }) {
 function RegistrationLayout({
   title,
   description,
-  notice,
   error,
   pending,
   onBack,
@@ -344,7 +441,6 @@ function RegistrationLayout({
 }: {
   title: string;
   description: string;
-  notice: PrivacyNotice | null;
   error: string;
   pending: boolean;
   onBack: () => void;
@@ -352,31 +448,24 @@ function RegistrationLayout({
   children?: ReactNode;
 }) {
   return (
-    <section className="content-narrow">
+    <section className="content-narrow setup-page">
       <button className="text-button back-link" type="button" onClick={onBack}>
         ← Back to role selection
       </button>
-      <p className="eyebrow">Account setup</p>
+      <p className="eyebrow">Account setup · step 2 of 2</p>
       <h1>{title}</h1>
       <p className="lead">{description}</p>
       {error ? <Alert>{error}</Alert> : null}
-      {!notice ? (
-        <Alert>{PRIVACY_NOTICE_UNAVAILABLE_MESSAGE}</Alert>
-      ) : (
-        <>
-          <PrivacyNoticePanel notice={notice} />
-          <form className="panel form-panel" onSubmit={onSubmit}>
-            {children}
-            <button
-              className="button button-primary"
-              type="submit"
-              disabled={pending}
-            >
-              {pending ? "Registering…" : "Complete registration"}
-            </button>
-          </form>
-        </>
-      )}
+      <form className="panel form-panel" onSubmit={onSubmit}>
+        {children}
+        <button
+          className="button button-primary"
+          type="submit"
+          disabled={pending}
+        >
+          {pending ? "Registering…" : "Complete registration"}
+        </button>
+      </form>
     </section>
   );
 }
@@ -1228,25 +1317,6 @@ function ClinicianProfileEditor({
   );
 }
 
-function RegistrationUnavailable({
-  message,
-  onBack,
-}: {
-  message: string;
-  onBack: () => void;
-}) {
-  return (
-    <section className="content-narrow">
-      <button className="text-button back-link" type="button" onClick={onBack}>
-        ← Back to role selection
-      </button>
-      <p className="eyebrow">Account setup</p>
-      <h1>Finish setting up your account</h1>
-      <Alert>{message}</Alert>
-    </section>
-  );
-}
-
 function MissingProfile({ role }: { role: ProductRole }) {
   return (
     <section className="content-narrow">
@@ -1269,9 +1339,6 @@ export default function CuraLinkApp() {
   const [signingOut, setSigningOut] = useState(false);
   const [authError, setAuthError] = useState("");
   const [selectedRole, setSelectedRole] = useState<ProductRole | null>(null);
-  const [privacyNotice, setPrivacyNotice] = useState<PrivacyNotice | null>(null);
-  const [privacyNoticeError, setPrivacyNoticeError] = useState("");
-  const [loadingNotice, setLoadingNotice] = useState(false);
   const [registrationError, setRegistrationError] = useState("");
   const [registering, setRegistering] = useState(false);
   const [clinicianRegistration, setClinicianRegistration] =
@@ -1337,29 +1404,13 @@ export default function CuraLinkApp() {
     }
   }
 
-  async function selectRole(role: ProductRole) {
+  function selectRole(role: ProductRole) {
     setSelectedRole(role);
-    setPrivacyNotice(null);
-    setPrivacyNoticeError("");
     setRegistrationError("");
-    setLoadingNotice(true);
-    try {
-      setPrivacyNotice(await getPrivacyNotice());
-    } catch (error) {
-      setPrivacyNoticeError(
-        error instanceof ApiError && error.status === 503
-          ? PRIVACY_NOTICE_UNAVAILABLE_MESSAGE
-          : getErrorMessage(error),
-      );
-    } finally {
-      setLoadingNotice(false);
-    }
   }
 
   function returnToRoleSelection() {
     setSelectedRole(null);
-    setPrivacyNotice(null);
-    setPrivacyNoticeError("");
     setRegistrationError("");
     setClinicianRegistration({
       displayName: "",
@@ -1372,14 +1423,10 @@ export default function CuraLinkApp() {
 
   async function submitPatientRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!privacyNotice) {
-      setRegistrationError(PRIVACY_NOTICE_UNAVAILABLE_MESSAGE);
-      return;
-    }
     setRegistering(true);
     setRegistrationError("");
     try {
-      await registerPatient(privacyNotice.version);
+      await registerPatient();
       await refreshCurrentUser();
       setSelectedRole(null);
     } catch (error) {
@@ -1391,11 +1438,6 @@ export default function CuraLinkApp() {
 
   async function submitClinicianRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!privacyNotice) {
-      setRegistrationError(PRIVACY_NOTICE_UNAVAILABLE_MESSAGE);
-      return;
-    }
-
     const cleanFields: ClinicianRegistrationForm = {
       displayName: clinicianRegistration.displayName.trim(),
       specialty: clinicianRegistration.specialty.trim(),
@@ -1421,10 +1463,7 @@ export default function CuraLinkApp() {
     setRegistering(true);
     setRegistrationError("");
     try {
-      await registerClinician({
-        ...cleanFields,
-        privacyNoticeVersion: privacyNotice.version,
-      });
+      await registerClinician(cleanFields);
       await refreshCurrentUser();
       setSelectedRole(null);
     } catch (error) {
@@ -1515,21 +1554,11 @@ export default function CuraLinkApp() {
     return (
       <AppFrame {...frameProps}>
         {selectedRole ? (
-          loadingNotice ? (
-            <section className="content-narrow">
-              <LoadingPanel message="Checking registration availability…" />
-            </section>
-          ) : !privacyNotice ? (
-            <RegistrationUnavailable
-              message={privacyNoticeError || PRIVACY_NOTICE_UNAVAILABLE_MESSAGE}
-              onBack={returnToRoleSelection}
-            />
-          ) : selectedRole === "patient" ? (
+          selectedRole === "patient" ? (
             <RegistrationLayout
               title="Patient registration"
-              description="Review the configured CuraLink Privacy Notice before completing your patient registration."
-              notice={privacyNotice}
-              error={registrationError || privacyNoticeError}
+              description="Create your patient profile to keep your care details organized."
+              error={registrationError}
               pending={registering}
               onBack={returnToRoleSelection}
               onSubmit={(event) => void submitPatientRegistration(event)}
@@ -1538,8 +1567,7 @@ export default function CuraLinkApp() {
             <RegistrationLayout
               title="Clinician registration"
               description="Enter your professional details to create a clinician profile. New clinician profiles remain pending verification."
-              notice={privacyNotice}
-              error={registrationError || privacyNoticeError}
+              error={registrationError}
               pending={registering}
               onBack={returnToRoleSelection}
               onSubmit={(event) => void submitClinicianRegistration(event)}

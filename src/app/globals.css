@@ -2,15 +2,15 @@
 
 :root {
   color-scheme: light;
-  --background: #f3f7f6;
-  --foreground: #183330;
-  --muted: #58716c;
-  --border: #dce8e4;
+  --background: #f8f7f2;
+  --foreground: #171717;
+  --muted: #666666;
+  --border: #d8d6d0;
   --surface: #ffffff;
-  --primary: #176f63;
-  --primary-dark: #10584f;
-  --soft: #e9f4f0;
-  --danger: #a3313a;
+  --primary: #5267f2;
+  --primary-dark: #4054d6;
+  --soft: #c8f169;
+  --danger: #b4232c;
 }
 
 @theme inline {
@@ -31,11 +31,9 @@ body {
 
 body {
   margin: 0;
-  background:
-    radial-gradient(ellipse at 12% 0%, #e5f2ee 0, transparent 38rem),
-    var(--background);
+  background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 button,
@@ -58,7 +56,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 3px solid #78b9ad;
+  outline: 3px solid #5267f2;
   outline-offset: 2px;
 }
 
@@ -230,8 +228,7 @@ h3 {
   text-transform: uppercase;
 }
 
-.panel,
-.privacy-panel {
+.panel {
   border: 1px solid var(--border);
   border-radius: 20px;
   background: var(--surface);
@@ -415,13 +412,6 @@ h3 {
   font-size: 1.2rem;
 }
 
-.privacy-panel {
-  margin: 1.75rem 0 1rem;
-  padding: 1.25rem;
-  box-shadow: none;
-}
-
-.privacy-heading,
 .section-heading,
 .page-heading,
 .form-actions {
@@ -431,40 +421,11 @@ h3 {
   gap: 1rem;
 }
 
-.privacy-heading h2 {
-  margin: 0 0 0.2rem;
-}
-
-.privacy-heading p,
 .section-heading p {
   margin: 0;
   color: var(--muted);
   font-size: 0.88rem;
   line-height: 1.5;
-}
-
-.privacy-indicator {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--soft);
-  color: var(--primary);
-  font-weight: 800;
-}
-
-.privacy-content {
-  max-height: 270px;
-  overflow: auto;
-  margin-top: 1rem;
-  padding: 1rem;
-  border-radius: 11px;
-  background: #f7faf9;
-  color: #35534d;
-  font-size: 0.92rem;
-  line-height: 1.7;
-  white-space: pre-wrap;
 }
 
 .form-panel {
@@ -799,6 +760,449 @@ h3 {
   margin-left: 1rem;
 }
 
+.public-page {
+  min-height: 100vh;
+  color: #171717;
+}
+
+.landing-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 0.75rem max(24px, calc((100% - 1200px) / 2));
+  border-bottom: 2px solid #171717;
+  background: #f8f7f2;
+}
+
+.brand {
+  flex: 0 0 auto;
+  font-family: "Space Grotesk", var(--font-geist-sans), sans-serif;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  border: 2px solid #171717;
+  border-radius: 6px;
+  background: #c8f169;
+  color: #171717;
+  box-shadow: 3px 3px 0 #171717;
+}
+
+.landing-nav,
+.landing-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.landing-nav a {
+  color: #171717;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.landing-nav a:hover,
+.landing-nav a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.landing-actions {
+  gap: 0.65rem;
+}
+
+.landing-content {
+  width: min(1200px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 2.5rem 0 3rem;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(330px, 0.75fr);
+  gap: 1.5rem;
+}
+
+.hero-card,
+.hero-feature,
+.landing-role-card,
+.capability-card,
+.medical-disclaimer {
+  border: 2px solid #171717;
+  border-radius: 8px;
+  box-shadow: 5px 5px 0 #171717;
+}
+
+.hero-card {
+  min-height: 410px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1rem;
+  padding: clamp(1.5rem, 4vw, 3.25rem);
+  background: #fff;
+}
+
+.hero-card h1 {
+  max-width: 720px;
+  margin: 0;
+  font-family: "Space Grotesk", var(--font-geist-sans), sans-serif;
+  font-size: clamp(2.5rem, 5.2vw, 4rem);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+
+.hero-card > p:not(.small-muted) {
+  max-width: 600px;
+  margin: 0;
+  color: #555;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.design-label {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 0.4rem 0.65rem;
+  border: 2px solid #171717;
+  border-radius: 4px;
+  background: #c8b6f6;
+  color: #171717;
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.1rem;
+  margin-top: 0.4rem;
+}
+
+.hero-actions .text-button {
+  color: #171717;
+}
+
+.hero-card .small-muted {
+  margin-top: 0.25rem;
+}
+
+.hero-feature {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  background: #5267f2;
+}
+
+.feature-highlight {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.35rem;
+  border: 2px solid #171717;
+  border-radius: 6px;
+  background: #c8f169;
+  box-shadow: 4px 4px 0 #171717;
+}
+
+.feature-highlight .design-label {
+  background: #fff;
+}
+
+.feature-highlight h2 {
+  margin: 0;
+  font-family: "Space Grotesk", var(--font-geist-sans), sans-serif;
+  font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+  line-height: 1.25;
+}
+
+.feature-highlight p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.highlight-tile {
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 1rem;
+  border: 2px solid #171717;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 4px 4px 0 #171717;
+}
+
+.highlight-tile-cyan {
+  background: #a9e4e8;
+}
+
+.highlight-symbol,
+.capability-mark {
+  width: 34px;
+  height: 34px;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid #171717;
+  border-radius: 4px;
+  background: #c8f169;
+  font-weight: 800;
+}
+
+.highlight-tile strong {
+  font-size: 0.9rem;
+}
+
+.highlight-tile > span:last-child {
+  color: #555;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.landing-section {
+  margin-top: 4rem;
+  scroll-margin-top: 100px;
+}
+
+.landing-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 1.1rem;
+}
+
+.landing-section h2 {
+  margin: 0;
+  font-family: "Space Grotesk", var(--font-geist-sans), sans-serif;
+  font-size: clamp(1.65rem, 3vw, 2.2rem);
+  letter-spacing: -0.04em;
+}
+
+.landing-section .eyebrow {
+  margin-bottom: 0.45rem;
+}
+
+.landing-role-grid,
+.capability-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.landing-role-card {
+  min-height: 255px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 1.5rem;
+}
+
+.patient-card {
+  background: #a9e4e8;
+}
+
+.clinician-card {
+  background: #fff;
+}
+
+.landing-role-card .design-label {
+  background: #fff;
+}
+
+.landing-role-card h3,
+.capability-card h3 {
+  margin: 0;
+  font-family: "Space Grotesk", var(--font-geist-sans), sans-serif;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+
+.landing-role-card p,
+.capability-card p {
+  margin: 0;
+  color: #505050;
+  font-size: 0.93rem;
+  line-height: 1.6;
+}
+
+.landing-role-card .button {
+  margin-top: auto;
+}
+
+.capability-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 1.1rem;
+}
+
+.capability-card {
+  min-height: 205px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 1.2rem;
+  background: #fff;
+  box-shadow: 4px 4px 0 #171717;
+}
+
+.capability-card h3 {
+  font-size: 1.05rem;
+}
+
+.capability-card p {
+  font-size: 0.86rem;
+}
+
+.capability-coral {
+  background: #ff8c78;
+}
+
+.capability-lavender {
+  background: #c8b6f6;
+}
+
+.capability-cyan {
+  background: #a9e4e8;
+}
+
+.medical-disclaimer {
+  margin-top: 2rem;
+  padding: 1rem 1.2rem;
+  background: #dfe0ff;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  box-shadow: 4px 4px 0 #171717;
+}
+
+.landing-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.2rem max(24px, calc((100% - 1200px) / 2));
+  border-top: 2px solid #171717;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.setup-page {
+  padding: 0.5rem 0 2rem;
+}
+
+.setup-page > h1 {
+  font-family: "Space Grotesk", var(--font-geist-sans), sans-serif;
+}
+
+.role-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 1.75rem;
+}
+
+.role-option {
+  min-height: 190px;
+  grid-template-columns: auto 1fr auto;
+  align-content: start;
+  padding: 1.25rem;
+  border: 2px solid #171717;
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 #171717;
+}
+
+.role-option-patient {
+  background: #a9e4e8;
+}
+
+.role-option-clinician {
+  background: #c8b6f6;
+}
+
+.role-option:hover {
+  transform: translate(1px, 1px);
+  border-color: #171717;
+  box-shadow: 3px 3px 0 #171717;
+}
+
+.role-icon {
+  width: 42px;
+  height: 42px;
+  border: 2px solid #171717;
+  border-radius: 5px;
+  background: #c8f169;
+  color: #171717;
+}
+
+.role-option > span:nth-child(2) > span {
+  color: #444;
+}
+
+.role-arrow {
+  color: #171717;
+}
+
+.field input,
+.field textarea,
+.field select {
+  border: 2px solid #171717;
+  border-radius: 5px;
+}
+
+.button {
+  border: 2px solid #171717;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 #171717;
+  transition:
+    transform 100ms ease-out,
+    box-shadow 100ms ease-out,
+    background-color 100ms ease-out;
+}
+
+.button:hover:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 #171717;
+}
+
+.button-primary {
+  background: #5267f2;
+  color: #fff;
+}
+
+.button-primary:hover:not(:disabled) {
+  background: #4054d6;
+}
+
+.button-secondary {
+  border-color: #171717;
+  background: #fff;
+  color: #171717;
+}
+
+.button-secondary:hover:not(:disabled) {
+  border-color: #171717;
+  background: #f0efea;
+}
+
 @keyframes loading-spin {
   to {
     transform: rotate(360deg);
@@ -818,6 +1222,18 @@ h3 {
 
   .welcome-copy h1 {
     max-width: 520px;
+  }
+
+  .landing-nav {
+    display: none;
+  }
+
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .capability-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -864,6 +1280,65 @@ h3 {
 
   .sign-in-panel {
     padding: 1.4rem;
+  }
+
+  .landing-topbar {
+    min-height: 68px;
+    padding: 0.65rem 14px;
+  }
+
+  .landing-actions {
+    gap: 0.45rem;
+  }
+
+  .landing-actions .button {
+    min-height: 40px;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.82rem;
+  }
+
+  .landing-content {
+    width: min(100% - 28px, 1200px);
+    padding-top: 1.25rem;
+  }
+
+  .hero-card {
+    min-height: auto;
+    padding: 1.35rem;
+  }
+
+  .hero-card h1 {
+    font-size: clamp(2.25rem, 12vw, 3.2rem);
+  }
+
+  .hero-feature {
+    padding: 1rem;
+  }
+
+  .landing-section {
+    margin-top: 3rem;
+  }
+
+  .landing-role-grid,
+  .role-options {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-role-card {
+    min-height: 230px;
+  }
+
+  .capability-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .capability-card {
+    min-height: 160px;
+  }
+
+  .landing-footer {
+    flex-direction: column;
+    padding: 1rem 14px;
   }
 }
 

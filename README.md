@@ -32,16 +32,6 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-## Privacy notice
-
-Patient and clinician registration stays disabled until both
-`CURALINK_PRIVACY_NOTICE_VERSION` and `CURALINK_PRIVACY_NOTICE_TEXT` are set in
-`.env.local` or the deployment environment. Populate them only with the
-approved, versioned CuraLink notice. The app does not provide default legal
-text or a default version. The configured notice is served by
-`GET /api/v1/privacy-notice`, and registration rejects missing or mismatched
-versions.
-
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

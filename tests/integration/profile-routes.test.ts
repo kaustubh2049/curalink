@@ -125,13 +125,10 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  vi.stubEnv("CURALINK_PRIVACY_NOTICE_VERSION", "test-only-v1");
-  vi.stubEnv("CURALINK_PRIVACY_NOTICE_TEXT", "test-fixture");
   mocks.connectDB.mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
-  vi.unstubAllEnvs();
   mocks.requireRole.mockReset();
   mocks.requireUser.mockReset();
   mocks.connectDB.mockReset();
@@ -661,9 +658,7 @@ describe("Registration", () => {
     mocks.requireUser.mockResolvedValue(user);
 
     const response = await registerPatient(
-      postRequest("/api/v1/registration/patient", {
-        privacyNoticeVersion: "test-only-v1",
-      }),
+      postRequest("/api/v1/registration/patient", undefined),
     );
     const body = await responseBody(response);
 
@@ -688,7 +683,6 @@ describe("Registration", () => {
         licenseType: "Medical License",
         licenseNumber: "MED12345",
         licenseJurisdiction: "Maharashtra",
-        privacyNoticeVersion: "test-only-v1",
       }),
     );
     const body = await responseBody(response);
@@ -710,9 +704,7 @@ describe("Registration", () => {
     mocks.requireUser.mockResolvedValue(user);
 
     const response = await registerPatient(
-      postRequest("/api/v1/registration/patient", {
-        privacyNoticeVersion: "test-only-v1",
-      }),
+      postRequest("/api/v1/registration/patient", undefined),
     );
 
     expect(response.status).toBe(409);

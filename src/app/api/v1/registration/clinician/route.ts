@@ -5,7 +5,6 @@ import ClinicianProfile from "@/server/models/ClinicianProfile";
 import { requireUser } from "@/server/auth/guards";
 import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 import { readValidatedJson } from "@/server/validation/request";
-import { requireConfiguredPrivacyNotice } from "@/server/privacy-notice";
 import { z } from "zod";
 
 const clinicianRegistrationSchema = z.object({
@@ -14,7 +13,6 @@ const clinicianRegistrationSchema = z.object({
   licenseType: z.string().trim().min(1),
   licenseNumber: z.string().trim().min(1),
   licenseJurisdiction: z.string().trim().min(1),
-  privacyNoticeVersion: z.string().trim().min(1),
 });
 
 export async function POST(request: Request) {
@@ -25,14 +23,6 @@ export async function POST(request: Request) {
       clinicianRegistrationSchema,
     );
     const user = await requireUser();
-    const privacyNotice = requireConfiguredPrivacyNotice();
-    if (input.privacyNoticeVersion !== privacyNotice.version) {
-      throw new AppError(
-        "VALIDATION_ERROR",
-        "Privacy notice version does not match the configured notice.",
-        422,
-      );
-    }
     if (user.status !== "active") {
       throw new AppError("FORBIDDEN", "This account is not authorized.", 403);
     }
@@ -60,8 +50,6 @@ export async function POST(request: Request) {
         $set: {
           role: "clinician",
           onboardingStatus: "complete",
-          privacyNoticeVersion: input.privacyNoticeVersion,
-          privacyNoticeAcceptedAt: new Date(),
         },
       },
     );

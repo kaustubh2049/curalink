@@ -1,5 +1,3 @@
-import type { PrivacyNotice } from "@/lib/privacy-notice";
-
 export type UserRole =
   | "unassigned"
   | "patient"
@@ -200,16 +198,6 @@ function isCurrentUser(value: unknown): value is CurrentUser {
   );
 }
 
-function isPrivacyNotice(value: unknown): value is PrivacyNotice {
-  return (
-    isRecord(value) &&
-    typeof value.version === "string" &&
-    value.version.length > 0 &&
-    typeof value.text === "string" &&
-    value.text.length > 0
-  );
-}
-
 function readFieldErrors(value: unknown): Record<string, string[]> | undefined {
   if (!isRecord(value)) {
     return undefined;
@@ -293,20 +281,9 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return data;
 }
 
-export async function getPrivacyNotice(): Promise<PrivacyNotice> {
-  const data = await requestData("/api/v1/privacy-notice", {
-    cache: "no-store",
-  });
-  if (!isPrivacyNotice(data)) {
-    throw new ApiError("The configured privacy notice is invalid.", 502);
-  }
-  return data;
-}
-
-export async function registerPatient(privacyNoticeVersion: string): Promise<void> {
+export async function registerPatient(): Promise<void> {
   await requestData("/api/v1/registration/patient", {
     method: "POST",
-    body: JSON.stringify({ privacyNoticeVersion }),
   });
 }
 
@@ -316,7 +293,6 @@ export interface ClinicianRegistration {
   licenseType: string;
   licenseNumber: string;
   licenseJurisdiction: string;
-  privacyNoticeVersion: string;
 }
 
 export async function registerClinician(
