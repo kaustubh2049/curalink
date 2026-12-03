@@ -5,14 +5,25 @@ import type { FormEvent, ReactNode } from "react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   getCurrentUser,
   getErrorMessage,
   registerClinician,
   registerPatient,
+  updateAiProcessingConsent,
   updateClinicianProfile,
   updatePatientProfile,
 } from "@/lib/api";
+import { AssessmentStatusPage } from "@/components/assessments/assessment-status-page";
+import { SymptomAssessmentForm } from "@/components/assessments/symptom-assessment-form";
+import { PatientAppShell } from "@/components/patient/patient-app-shell";
+import type { PatientNavigationPage } from "@/components/patient/patient-app-shell";
+import { PatientDashboard } from "@/components/patient/patient-dashboard";
+import {
+  getPatientFeatureTitle,
+  PatientFeaturePage,
+} from "@/components/patient/patient-feature-page";
 import type {
   ClinicianProfile,
   ClinicianProfileUpdate,
@@ -22,6 +33,7 @@ import type {
   PatientProfileUpdate,
   WeeklyAvailability,
 } from "@/lib/api";
+import type { PatientFeature } from "@/components/patient/patient-feature-page";
 
 type ProductRole = "patient" | "clinician";
 type MedicalField = keyof PatientMedicalContext;
@@ -535,73 +547,6 @@ function ClinicianRegistrationFields({
         />
       </Field>
     </>
-  );
-}
-
-function PatientDashboard({
-  user,
-  profile,
-  onEdit,
-  successMessage,
-}: {
-  user: CurrentUser;
-  profile: PatientProfile;
-  onEdit: () => void;
-  successMessage: string;
-}) {
-  const context = medicalContext(profile);
-  const medicalContextIsEmpty = medicalFields.every(
-    ({ key }) => context[key].length === 0,
-  );
-
-  return (
-    <section className="dashboard">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">Patient dashboard</p>
-          <h1>Welcome, {user.name}</h1>
-          <p className="lead">Your personal care profile at a glance.</p>
-        </div>
-        <StatusBadge status={profile.completionStatus} label="Profile" />
-      </div>
-      {successMessage ? <Alert success>{successMessage}</Alert> : null}
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <h2>Your profile</h2>
-            <p>These details are saved to your CuraLink account.</p>
-          </div>
-          <button className="button button-secondary" onClick={onEdit} type="button">
-            Edit profile
-          </button>
-        </div>
-        <dl className="details-grid">
-          <Detail label="Locale" value={profile.locale} />
-          <Detail label="Region" value={profile.region} />
-        </dl>
-      </section>
-      <section className="panel">
-        <div className="section-heading">
-          <div>
-            <h2>Medical context</h2>
-            <p>Optional information you have chosen to add.</p>
-          </div>
-        </div>
-        {medicalContextIsEmpty ? (
-          <p className="empty-state">No medical context has been added.</p>
-        ) : (
-          <dl className="medical-list">
-            {medicalFields.map(({ key, label }) => (
-              <Detail
-                key={key}
-                label={label}
-                value={context[key].length ? context[key].join(", ") : undefined}
-              />
-            ))}
-          </dl>
-        )}
-      </section>
-    </section>
   );
 }
 
@@ -1330,8 +1275,24 @@ function MissingProfile({ role }: { role: ProductRole }) {
   );
 }
 
-export default function CuraLinkApp() {
+type CuraLinkAppView =
+  | "dashboard"
+  | "assessment-form"
+  | "assessment-result"
+  | "patient-feature"
+  | "profile";
+
+export default function CuraLinkApp({
+  view = "dashboard",
+  assessmentId = "",
+  feature,
+}: {
+  view?: CuraLinkAppView;
+  assessmentId?: string;
+  feature?: PatientFeature;
+}) {
   const { data: session, status: sessionStatus } = useSession();
+  const router = useRouter();
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [accountError, setAccountError] = useState("");
@@ -1351,6 +1312,8 @@ export default function CuraLinkApp() {
     });
   const [editing, setEditing] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [consentPending, setConsentPending] = useState(false);
+  const [consentError, setConsentError] = useState("");
 
   const refreshCurrentUser = useCallback(async () => {
     setLoadingUser(true);
@@ -1479,6 +1442,9 @@ export default function CuraLinkApp() {
     await refreshCurrentUser();
     setEditing(false);
     setSuccessMessage("Your profile has been updated.");
+    if (view === "profile") {
+      router.push("/");
+    }
   }
 
   async function saveClinicianProfile(update: ClinicianProfileUpdate) {
@@ -1487,6 +1453,21 @@ export default function CuraLinkApp() {
     await refreshCurrentUser();
     setEditing(false);
     setSuccessMessage("Your profile has been updated.");
+  }
+
+  async function saveAiProcessingConsent(accepted: boolean) {
+    setConsentPending(true);
+    setConsentError("");
+    try {
+      const aiProcessingConsent = await updateAiProcessingConsent(accepted);
+      setCurrentUser((user) =>
+        user ? { ...user, aiProcessingConsent } : user,
+      );
+    } catch (error) {
+      setConsentError(getErrorMessage(error));
+    } finally {
+      setConsentPending(false);
+    }
   }
 
   if (sessionStatus === "loading") {
@@ -1615,6 +1596,23 @@ export default function CuraLinkApp() {
     );
   }
 
+  if (view !== "dashboard" && currentUser.role !== "patient") {
+    return (
+      <AppFrame {...frameProps}>
+        <section className="content-narrow">
+          <p className="eyebrow">Patient workspace</p>
+          <h1>This page is for patient accounts</h1>
+          <p className="lead">
+            Sign in with a patient account to use the patient workspace.
+          </p>
+          <Link className="button button-secondary" href="/">
+            Return to dashboard
+          </Link>
+        </section>
+      </AppFrame>
+    );
+  }
+
   if (currentUser.role === "patient") {
     if (!currentUser.profile || currentUser.profile.type !== "patient") {
       return (
@@ -1624,27 +1622,91 @@ export default function CuraLinkApp() {
       );
     }
 
-    return (
-      <AppFrame {...frameProps}>
-        {editing ? (
-          <PatientProfileEditor
-            key={currentUser.id}
-            profile={currentUser.profile}
-            onCancel={() => setEditing(false)}
-            onSave={savePatientProfile}
-          />
-        ) : (
-          <PatientDashboard
-            user={currentUser}
-            profile={currentUser.profile}
-            onEdit={() => {
-              setSuccessMessage("");
-              setEditing(true);
-            }}
-            successMessage={successMessage}
-          />
-        )}
-      </AppFrame>
+    const patientShell = (
+      pageTitle: string,
+      activePage: PatientNavigationPage,
+      children: ReactNode,
+    ) => (
+      <PatientAppShell
+        user={currentUser}
+        image={signedInImage}
+        activePage={activePage}
+        pageTitle={pageTitle}
+        onSignOut={frameProps.onSignOut}
+        signingOut={signingOut}
+        authError={authError}
+      >
+        {children}
+      </PatientAppShell>
+    );
+
+    if (view === "assessment-form") {
+      return patientShell(
+        "Symptom Assessment",
+        "assessment",
+        <SymptomAssessmentForm
+          locale={currentUser.profile.locale}
+          consent={currentUser.aiProcessingConsent}
+          consentPending={consentPending}
+          consentError={consentError}
+          onConsentChange={(accepted) =>
+            void saveAiProcessingConsent(accepted)
+          }
+        />,
+      );
+    }
+
+    if (view === "assessment-result") {
+      return patientShell(
+        "Assessment Results",
+        "assessment",
+        <AssessmentStatusPage assessmentId={assessmentId} />,
+      );
+    }
+
+    if (view === "patient-feature" && feature) {
+      return patientShell(
+        getPatientFeatureTitle(feature),
+        feature,
+        <PatientFeaturePage feature={feature} />,
+      );
+    }
+
+    if (view === "profile" || editing) {
+      return patientShell(
+        "Patient Profile",
+        "profile",
+        <PatientProfileEditor
+          key={currentUser.id}
+          profile={currentUser.profile}
+          onCancel={() => {
+            setEditing(false);
+            if (view === "profile") {
+              router.push("/");
+            }
+          }}
+          onSave={savePatientProfile}
+        />,
+      );
+    }
+
+    return patientShell(
+      "Patient Dashboard",
+      "dashboard",
+      <PatientDashboard
+        user={currentUser}
+        profile={currentUser.profile}
+        onEdit={() => {
+          setSuccessMessage("");
+          setEditing(true);
+        }}
+        successMessage={successMessage}
+        consentPending={consentPending}
+        consentError={consentError}
+        onConsentChange={(accepted) =>
+          void saveAiProcessingConsent(accepted)
+        }
+      />,
     );
   }
 

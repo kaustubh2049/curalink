@@ -29,10 +29,12 @@ vi.mock("@/server/db/mongodb", () => ({
 import { PATCH as updatePatientProfile } from "@/app/api/v1/me/patient-profile/route";
 import { PATCH as updateClinicianProfile } from "@/app/api/v1/me/clinician-profile/route";
 import { GET as getCurrentUser } from "@/app/api/v1/me/route";
+import { POST as createAssessment } from "@/app/api/v1/assessments/route";
 import { POST as registerPatient } from "@/app/api/v1/registration/patient/route";
 import { POST as registerClinician } from "@/app/api/v1/registration/clinician/route";
 
 import { AppError } from "@/server/errors";
+import Assessment from "@/server/models/Assessment";
 import User from "@/server/models/User";
 import PatientProfile from "@/server/models/PatientProfile";
 import ClinicianProfile from "@/server/models/ClinicianProfile";
@@ -134,6 +136,7 @@ afterEach(async () => {
   mocks.connectDB.mockReset();
 
   await Promise.all([
+    Assessment.deleteMany({}),
     User.deleteMany({}),
     PatientProfile.deleteMany({}),
     ClinicianProfile.deleteMany({}),
@@ -601,6 +604,37 @@ describe("GET /api/v1/me", () => {
     expect(body.data.profile.type).toBe("patient");
     expect(body.data.profile.completionStatus).toBe("complete");
     expect(body.data.profile.medicalContext.conditions).toEqual(["Asthma"]);
+    expect(body.data.aiProcessingConsent).toEqual({
+      accepted: false,
+      version: null,
+    });
+  });
+
+  it("reports the patient's current AI processing consent", async () => {
+    const user = await createUser("patient");
+    const acceptedAt = new Date();
+    user.aiProcessingConsentVersion = "v1";
+    user.aiProcessingConsentAcceptedAt = acceptedAt;
+    await user.save();
+    mocks.requireUser.mockResolvedValue(user);
+
+    const response = await getCurrentUser(
+      new Request("http://localhost/api/v1/me"),
+    );
+    const body = await responseBody(response);
+
+    expect(body.data.aiProcessingConsent).toEqual({
+      accepted: true,
+      version: "v1",
+    });
+
+    user.aiProcessingConsentRevokedAt = new Date(acceptedAt.getTime() + 1);
+    await user.save();
+    const revokedResponse = await getCurrentUser(
+      new Request("http://localhost/api/v1/me"),
+    );
+    const revokedBody = await responseBody(revokedResponse);
+    expect(revokedBody.data.aiProcessingConsent.accepted).toBe(false);
   });
 
   it("calculates clinician completion for legacy profiles without the field", async () => {
@@ -624,6 +658,50 @@ describe("GET /api/v1/me", () => {
 
     const storedProfile = await ClinicianProfile.collection.findOne({
       userId: user._id,
+    });
+
+    describe("POST /api/v1/assessments", () => {
+      const submission = {
+        symptoms: {
+          primary: "Headache",
+          additional: [],
+          duration: "2 hours",
+          severity: 4,
+          onset: "gradual",
+        },
+        inputLanguage: "English",
+        preferredLanguage: "English",
+      };
+
+      it("does not persist assessments without current AI processing consent", async () => {
+        const user = await createUser("patient");
+        mocks.requireRole.mockResolvedValue(user);
+
+        const response = await createAssessment(
+          postRequest("/api/v1/assessments", submission),
+        );
+
+        expect(response.status).toBe(403);
+        expect(await Assessment.countDocuments()).toBe(0);
+      });
+
+      it("creates an assessment for a patient with current consent", async () => {
+        const user = await createUser("patient");
+        user.aiProcessingConsentVersion = "v1";
+        user.aiProcessingConsentAcceptedAt = new Date();
+        await user.save();
+        mocks.requireRole.mockResolvedValue(user);
+
+        const response = await createAssessment(
+          postRequest("/api/v1/assessments", submission),
+        );
+        const body = await responseBody(response);
+
+        expect(response.status).toBe(201);
+        expect(body.data.assessmentId).toBeTruthy();
+        expect(body.data.status).toBe("pending");
+        expect(await Assessment.countDocuments()).toBe(1);
+      });
     });
     expect(storedProfile).not.toHaveProperty("completionStatus");
   });

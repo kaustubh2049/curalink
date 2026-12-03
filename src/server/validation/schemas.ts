@@ -62,3 +62,39 @@ export const clinicianProfileUpdateSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: "Provide at least one field to update.",
   });
+
+export const symptomAssessmentCreateSchema = z
+  .object({
+    symptoms: z
+      .object({
+        primary: z.string().trim().min(2).max(200),
+        additional: z
+          .array(z.string().trim().min(1).max(200))
+          .max(20)
+          .default([]),
+        duration: z.string().trim().min(1).max(100),
+        severity: z.number().int().min(1).max(10),
+        onset: z.enum(["sudden", "gradual", "unknown"]),
+        bodyLocation: z.string().trim().max(100).optional(),
+        notes: z.string().trim().max(2000).optional(),
+      })
+      .strict(),
+
+    inputLanguage: z.string().trim().min(2).max(20),
+    preferredLanguage: z.string().trim().min(2).max(20),
+  })
+  .strict();
+export const aiProcessingConsentSchema = z.discriminatedUnion("accepted", [
+  z
+    .object({
+      accepted: z.literal(true),
+      version: z.string().trim().min(1).max(30),
+    })
+    .strict(),
+
+  z
+    .object({
+      accepted: z.literal(false),
+    })
+    .strict(),
+]);

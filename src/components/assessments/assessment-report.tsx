@@ -1,0 +1,168 @@
+import Link from "next/link";
+
+import type { AssessmentRecord, AssessmentReport as ReportData } from "@/lib/api";
+
+function formattedDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+}
+
+export function AssessmentReport({
+  assessment,
+  report,
+}: {
+  assessment: AssessmentRecord;
+  report: ReportData;
+}) {
+  const urgencyLabel =
+    report.urgency.charAt(0).toUpperCase() + report.urgency.slice(1);
+
+  return (
+    <div className="assessment-report stitch-page-stack" dir="auto">
+      <div className="stitch-notice assessment-info-banner" role="note">
+        <span className="assessment-info-icon" aria-hidden="true">
+          i
+        </span>
+        <p>
+          <strong>AI-generated informational guidance:</strong> This report is
+          not a confirmed medical diagnosis. Share it with a licensed clinician
+          for evaluation.
+        </p>
+      </div>
+
+      <section className="stitch-card assessment-summary-card">
+        <div className="assessment-summary-content">
+          <div className="assessment-summary-meta">
+            <span className={`urgency-label urgency-${report.urgency}`}>
+              {urgencyLabel} urgency
+            </span>
+            <span>
+              {formattedDate(assessment.createdAt)} ·{" "}
+              {assessment.preferredLanguage}
+            </span>
+          </div>
+          <h2>Assessment Summary</h2>
+          <p className="stitch-body report-copy">{report.summary}</p>
+          <div className="assessment-urgency-reason">
+            <h3>Urgency reason</h3>
+            <p className="report-copy">{report.urgencyReason}</p>
+          </div>
+        </div>
+        <Link className="stitch-button stitch-button-outline" href="/">
+          Return to dashboard
+        </Link>
+      </section>
+
+      {report.warningSigns.length > 0 ? (
+        <section
+          className={`assessment-warning-card assessment-warning-${report.urgency}`}
+          role={report.urgency === "emergency" ? "alert" : "note"}
+        >
+          <span className="assessment-warning-icon" aria-hidden="true">
+            !
+          </span>
+          <div>
+            <h2>Warning signs</h2>
+            <ul className="report-list">
+              {report.warningSigns.map((warning, index) => (
+                <li className="report-copy" dir="auto" key={`${index}-${warning}`}>
+                  {warning}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      <div className="assessment-report-grid">
+        <div className="assessment-report-main">
+          <section className="stitch-card">
+            <h2>Possible Conditions to Discuss</h2>
+            {report.possibleExplanations.length ? (
+              <div className="assessment-explanation-list">
+                {report.possibleExplanations.map((explanation, index) => (
+                  <article
+                    className="assessment-explanation"
+                    key={`${index}-${explanation.name}`}
+                  >
+                    <h3 className="report-copy">{explanation.name}</h3>
+                    <p className="report-copy">{explanation.reason}</p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="stitch-empty-state">
+                No possible explanations were included in this report.
+              </p>
+            )}
+          </section>
+
+          <section className="stitch-card">
+            <h2>Your submitted symptoms</h2>
+            <dl className="assessment-symptom-details">
+              <div>
+                <dt>Primary symptom</dt>
+                <dd dir="auto">{assessment.symptoms.primary}</dd>
+              </div>
+              <div>
+                <dt>Duration</dt>
+                <dd dir="auto">{assessment.symptoms.duration}</dd>
+              </div>
+              <div>
+                <dt>Severity</dt>
+                <dd>{assessment.symptoms.severity} / 10</dd>
+              </div>
+              <div>
+                <dt>Onset</dt>
+                <dd>{assessment.symptoms.onset}</dd>
+              </div>
+              {assessment.symptoms.bodyLocation ? (
+                <div>
+                  <dt>Body location</dt>
+                  <dd dir="auto">{assessment.symptoms.bodyLocation}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {assessment.symptoms.additional.length ? (
+              <p className="report-copy assessment-additional-symptoms">
+                <strong>Additional symptoms:</strong>{" "}
+                {assessment.symptoms.additional.join(", ")}
+              </p>
+            ) : null}
+          </section>
+        </div>
+
+        <aside className="assessment-report-aside">
+          <section className="assessment-recommendations-card">
+            <h2>Recommended Next Steps</h2>
+            {report.recommendations.length ? (
+              <ul className="report-list">
+                {report.recommendations.map((recommendation, index) => (
+                  <li
+                    className="report-copy"
+                    dir="auto"
+                    key={`${index}-${recommendation}`}
+                  >
+                    {recommendation}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No recommendations were included in this report.</p>
+            )}
+          </section>
+
+          <section className="stitch-card assessment-disclaimer-card">
+            <h2>Medical disclaimer</h2>
+            <p className="report-copy">{report.disclaimer}</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

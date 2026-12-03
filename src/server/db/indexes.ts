@@ -3,7 +3,7 @@ import connectDB from "./mongodb";
 import User from "../models/User";
 import PatientProfile from "../models/PatientProfile";
 import ClinicianProfile from "../models/ClinicianProfile";
-
+import Assessment from "../models/Assessment";
 /**
  * Creates indexes declared in our Mongoose schemas.
  *
@@ -18,6 +18,7 @@ export async function createDevelopmentIndexes(): Promise<void> {
   await connectDB();
 
   await Promise.all([
+    Assessment.createIndexes(),
     User.createIndexes(),
     PatientProfile.createIndexes(),
     ClinicianProfile.createIndexes(),

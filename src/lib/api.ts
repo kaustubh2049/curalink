@@ -58,6 +58,62 @@ export interface CurrentUser {
   onboardingStatus: CompletionStatus;
   status: "active" | "suspended" | "deletion_pending" | "deleted";
   profile: PatientProfile | ClinicianProfile | null;
+  aiProcessingConsent: AiProcessingConsentState;
+}
+
+export interface AiProcessingConsentState {
+  accepted: boolean;
+  version: string | null;
+}
+
+export type AssessmentStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "failed";
+
+export interface AssessmentSymptoms {
+  primary: string;
+  additional: string[];
+  duration: string;
+  severity: number;
+  onset: "sudden" | "gradual" | "unknown";
+  bodyLocation?: string;
+  notes?: string;
+}
+
+export interface AssessmentSubmission {
+  symptoms: AssessmentSymptoms;
+  inputLanguage: string;
+  preferredLanguage: string;
+}
+
+export interface AssessmentReport {
+  summary: string;
+  possibleExplanations: { name: string; reason: string }[];
+  urgency: "emergency" | "urgent" | "routine";
+  urgencyReason: string;
+  warningSigns: string[];
+  recommendations: string[];
+  disclaimer: string;
+}
+
+export interface AssessmentRecord {
+  _id: string;
+  symptoms: AssessmentSymptoms;
+  inputLanguage: string;
+  preferredLanguage: string;
+  status: AssessmentStatus;
+  result?: AssessmentReport | null;
+  createdAt: string;
+  completedAt?: string;
+  lastError?: string | null;
+}
+
+export interface AssessmentSubmissionResult {
+  assessmentId: string;
+  status: AssessmentStatus;
+  createdAt: string;
 }
 
 export interface PatientProfileUpdate {
@@ -105,6 +161,82 @@ function isStringArray(value: unknown): value is string[] {
 
 function isCompletionStatus(value: unknown): value is CompletionStatus {
   return value === "incomplete" || value === "complete";
+}
+
+function isAiProcessingConsentState(
+  value: unknown,
+): value is AiProcessingConsentState {
+  return (
+    isRecord(value) &&
+    typeof value.accepted === "boolean" &&
+    (value.version === null || typeof value.version === "string")
+  );
+}
+
+function isAssessmentStatus(value: unknown): value is AssessmentStatus {
+  return (
+    value === "pending" ||
+    value === "processing" ||
+    value === "completed" ||
+    value === "failed"
+  );
+}
+
+function isAssessmentSymptoms(value: unknown): value is AssessmentSymptoms {
+  return (
+    isRecord(value) &&
+    typeof value.primary === "string" &&
+    isStringArray(value.additional) &&
+    typeof value.duration === "string" &&
+    typeof value.severity === "number" &&
+    (value.onset === "sudden" ||
+      value.onset === "gradual" ||
+      value.onset === "unknown") &&
+    (value.bodyLocation === undefined ||
+      typeof value.bodyLocation === "string") &&
+    (value.notes === undefined || typeof value.notes === "string")
+  );
+}
+
+function isAssessmentReport(value: unknown): value is AssessmentReport {
+  return (
+    isRecord(value) &&
+    typeof value.summary === "string" &&
+    Array.isArray(value.possibleExplanations) &&
+    value.possibleExplanations.every(
+      (explanation) =>
+        isRecord(explanation) &&
+        typeof explanation.name === "string" &&
+        typeof explanation.reason === "string",
+    ) &&
+    (value.urgency === "emergency" ||
+      value.urgency === "urgent" ||
+      value.urgency === "routine") &&
+    typeof value.urgencyReason === "string" &&
+    isStringArray(value.warningSigns) &&
+    isStringArray(value.recommendations) &&
+    typeof value.disclaimer === "string"
+  );
+}
+
+function isAssessmentRecord(value: unknown): value is AssessmentRecord {
+  return (
+    isRecord(value) &&
+    typeof value._id === "string" &&
+    isAssessmentSymptoms(value.symptoms) &&
+    typeof value.inputLanguage === "string" &&
+    typeof value.preferredLanguage === "string" &&
+    isAssessmentStatus(value.status) &&
+    (value.result === undefined ||
+      value.result === null ||
+      isAssessmentReport(value.result)) &&
+    typeof value.createdAt === "string" &&
+    (value.completedAt === undefined ||
+      typeof value.completedAt === "string") &&
+    (value.lastError === undefined ||
+      value.lastError === null ||
+      typeof value.lastError === "string")
+  );
 }
 
 function isPatientProfile(value: unknown): value is PatientProfile {
@@ -194,7 +326,8 @@ function isCurrentUser(value: unknown): value is CurrentUser {
       value.status === "suspended" ||
       value.status === "deletion_pending" ||
       value.status === "deleted") &&
-    profileMatchesRole
+    profileMatchesRole &&
+    isAiProcessingConsentState(value.aiProcessingConsent)
   );
 }
 
@@ -277,6 +410,61 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   const data = await requestData("/api/v1/me", { cache: "no-store" });
   if (!isCurrentUser(data)) {
     throw new ApiError("The server returned invalid account information.", 502);
+  }
+  return data;
+}
+
+export const AI_PROCESSING_CONSENT_VERSION = "v1";
+
+export async function updateAiProcessingConsent(
+  accepted: boolean,
+): Promise<AiProcessingConsentState> {
+  const data = await requestData("/api/v1/me/ai-consent", {
+    method: "PUT",
+    body: JSON.stringify(
+      accepted
+        ? { accepted: true, version: AI_PROCESSING_CONSENT_VERSION }
+        : { accepted: false },
+    ),
+  });
+  if (!isAiProcessingConsentState(data)) {
+    throw new ApiError("The server returned invalid AI consent information.", 502);
+  }
+  return data;
+}
+
+export async function createAssessment(
+  submission: AssessmentSubmission,
+): Promise<AssessmentSubmissionResult> {
+  const data = await requestData("/api/v1/assessments", {
+    method: "POST",
+    body: JSON.stringify(submission),
+  });
+  if (
+    !isRecord(data) ||
+    typeof data.assessmentId !== "string" ||
+    !isAssessmentStatus(data.status) ||
+    typeof data.createdAt !== "string"
+  ) {
+    throw new ApiError("The server returned invalid assessment information.", 502);
+  }
+  return {
+    assessmentId: data.assessmentId,
+    status: data.status,
+    createdAt: data.createdAt,
+  };
+}
+
+export async function getAssessment(
+  assessmentId: string,
+  signal?: AbortSignal,
+): Promise<AssessmentRecord> {
+  const data = await requestData(
+    `/api/v1/assessments/${encodeURIComponent(assessmentId)}`,
+    { cache: "no-store", signal },
+  );
+  if (!isAssessmentRecord(data)) {
+    throw new ApiError("The server returned invalid assessment information.", 502);
   }
   return data;
 }

@@ -1,0 +1,63 @@
+import { NextResponse } from "next/server";
+
+import connectDB from "@/server/db/mongodb";
+import { requireRole } from "@/server/auth/guards";
+import Assessment from "@/server/models/Assessment";
+
+import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
+
+import { readValidatedJson } from "@/server/validation/request";
+import { symptomAssessmentCreateSchema } from "@/server/validation/schemas";
+
+export async function POST(request: Request) {
+  const correlationId = getCorrelationId(request);
+
+  try {
+    // 1. Validate the submitted information.
+    const input = await readValidatedJson(
+      request,
+      symptomAssessmentCreateSchema,
+    );
+
+    // 2. Only authenticated patients can submit assessments.
+    const user = await requireRole(["patient"]);
+
+    // 3. Require consent before persisting a submission.
+    const acceptedAt = user.aiProcessingConsentAcceptedAt?.getTime() ?? 0;
+    const revokedAt = user.aiProcessingConsentRevokedAt?.getTime() ?? 0;
+    if (acceptedAt <= revokedAt) {
+      throw new AppError(
+        "FORBIDDEN",
+        "AI processing consent is required.",
+        403,
+      );
+    }
+
+    // 4. Connect to MongoDB.
+    await connectDB();
+
+    // 5. Save the assessment.
+    const assessment = await Assessment.create({
+      patientId: user._id,
+      symptoms: input.symptoms,
+      inputLanguage: input.inputLanguage,
+      preferredLanguage: input.preferredLanguage,
+      status: "pending",
+    });
+    // 6. Return the newly created assessment.
+    return NextResponse.json(
+      {
+        success: true,
+        correlationId,
+        data: {
+          assessmentId: assessment._id.toString(),
+          status: assessment.status,
+          createdAt: assessment.createdAt,
+        },
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    return errorResponse(error, correlationId);
+  }
+}

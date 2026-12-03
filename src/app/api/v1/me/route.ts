@@ -62,6 +62,13 @@ export async function GET(request: Request) {
       }
     }
 
+    const acceptedAt = user.aiProcessingConsentAcceptedAt?.getTime() ?? 0;
+    const revokedAt = user.aiProcessingConsentRevokedAt?.getTime() ?? 0;
+    const aiProcessingConsent = {
+      accepted: acceptedAt > revokedAt,
+      version: user.aiProcessingConsentVersion ?? null,
+    };
+
     return NextResponse.json(
       {
         success: true,
@@ -75,6 +82,7 @@ export async function GET(request: Request) {
           onboardingStatus: user.onboardingStatus,
           status: user.status,
           profile,
+          aiProcessingConsent,
         },
       },
       { status: 200 },

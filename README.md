@@ -16,6 +16,27 @@ Check the connection with
 `http://localhost:3000/api/health/db`; it returns `200` when the database ping
 succeeds and `503` when the connection is unavailable.
 
+## Patient AI assessments
+
+Configure Google OAuth and MongoDB in `.env.local` as described above and in
+`.env.example`. Set `GEMINI_API_KEY` in `.env.local`; it is used only by the
+server-side assessment worker and must not be exposed to the browser.
+
+Run the app and worker in separate terminals:
+
+```bash
+npm run dev
+```
+
+```bash
+npx tsx scripts/assessment-worker.ts
+```
+
+Sign in with Google, register or sign in as a patient, enable AI assessment
+consent, and submit symptoms from the patient dashboard. The report page polls
+the assessment status until processing completes. Assessment history is not
+available yet because the backend does not currently provide a list endpoint.
+
 ## Getting Started
 
 First, run the development server:
