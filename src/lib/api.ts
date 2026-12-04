@@ -110,6 +110,16 @@ export interface AssessmentRecord {
   lastError?: string | null;
 }
 
+export interface AssessmentHistoryItem {
+  assessmentId: string;
+  primarySymptom: string;
+  severity: number;
+  status: AssessmentStatus;
+  urgency: AssessmentReport["urgency"] | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
 export interface AssessmentSubmissionResult {
   assessmentId: string;
   status: AssessmentStatus;
@@ -236,6 +246,24 @@ function isAssessmentRecord(value: unknown): value is AssessmentRecord {
     (value.lastError === undefined ||
       value.lastError === null ||
       typeof value.lastError === "string")
+  );
+}
+
+function isAssessmentHistoryItem(
+  value: unknown,
+): value is AssessmentHistoryItem {
+  return (
+    isRecord(value) &&
+    typeof value.assessmentId === "string" &&
+    typeof value.primarySymptom === "string" &&
+    typeof value.severity === "number" &&
+    isAssessmentStatus(value.status) &&
+    (value.urgency === null ||
+      value.urgency === "emergency" ||
+      value.urgency === "urgent" ||
+      value.urgency === "routine") &&
+    typeof value.createdAt === "string" &&
+    (value.completedAt === null || typeof value.completedAt === "string")
   );
 }
 
@@ -467,6 +495,33 @@ export async function getAssessment(
     throw new ApiError("The server returned invalid assessment information.", 502);
   }
   return data;
+}
+
+export async function getAssessmentHistory(
+  signal?: AbortSignal,
+): Promise<AssessmentHistoryItem[]> {
+  const data = await requestData("/api/v1/assessments", {
+    cache: "no-store",
+    signal,
+  });
+  if (!Array.isArray(data)) {
+    throw new ApiError(
+      "The server returned invalid assessment history.",
+      502,
+    );
+  }
+
+  const history: AssessmentHistoryItem[] = [];
+  for (const item of data) {
+    if (!isAssessmentHistoryItem(item)) {
+      throw new ApiError(
+        "The server returned invalid assessment history.",
+        502,
+      );
+    }
+    history.push(item);
+  }
+  return history;
 }
 
 export async function registerPatient(): Promise<void> {

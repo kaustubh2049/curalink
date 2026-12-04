@@ -2,7 +2,7 @@ import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
-import { generateAssessmentReport } from "../src/server/ai/gemini";
+import { generateGroqReport } from "../src/server/ai/groq";
 import type { IAssessment } from "../src/server/models/Assessment";
 
 async function main() {
@@ -29,23 +29,18 @@ async function main() {
     preferredLanguage: "mr",
   } as IAssessment;
 
-  console.log("Starting Gemini test...");
+  console.log("Starting Groq test...");
   console.log("Input language: Marathi");
   console.log("Expected output language: Marathi\n");
 
   try {
     const startTime = Date.now();
 
-    const report = await generateAssessmentReport(testAssessment);
+    const { report } = await generateGroqReport(testAssessment);
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(2);
 
-    console.log("GEMINI RESPONSE");
-    console.log("==============================");
-
-    console.log(JSON.stringify(report, null, 2));
-
-    console.log("\nTEST RESULTS");
+    console.log("GROQ TEST RESULTS");
     console.log("==============================");
     console.log("API call: SUCCESS");
     console.log("Summary:", Boolean(report.summary));
@@ -55,7 +50,7 @@ async function main() {
     console.log("Recommendations:", report.recommendations.length);
     console.log("Duration:", `${duration} seconds`);
   } catch (error) {
-    console.error("\nGEMINI TEST FAILED");
+    console.error("\nGROQ TEST FAILED");
 
     if (error instanceof Error) {
       console.error(error.message);

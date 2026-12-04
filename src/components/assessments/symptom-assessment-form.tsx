@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { AiProcessingConsentPanel } from "@/components/assessments/ai-processing-consent-panel";
@@ -11,6 +11,12 @@ import {
   getErrorMessage,
 } from "@/lib/api";
 import type { AiProcessingConsentState } from "@/lib/api";
+import {
+  clearAssessmentDraft,
+  readAssessmentDraft,
+  saveActiveAssessmentId,
+  saveAssessmentDraft,
+} from "@/lib/assessment-session";
 
 const assessmentLanguages = [
   "Bengali",
@@ -39,6 +45,39 @@ type AssessmentFieldName =
 
 type FormValues = Record<AssessmentFieldName, string>;
 type FieldErrors = Partial<Record<AssessmentFieldName, string>>;
+
+function initialValues(language: string): FormValues {
+  return {
+    primary: "",
+    additional: "",
+    duration: "",
+    severity: "",
+    onset: "",
+    bodyLocation: "",
+    notes: "",
+    inputLanguage: language,
+    preferredLanguage: language,
+  };
+}
+
+function isFormValues(value: unknown): value is FormValues {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  const fields: AssessmentFieldName[] = [
+    "primary",
+    "additional",
+    "duration",
+    "severity",
+    "onset",
+    "bodyLocation",
+    "notes",
+    "inputLanguage",
+    "preferredLanguage",
+  ];
+  return fields.every((field) => typeof record[field] === "string");
+}
 
 function languageForLocale(locale?: string): string {
   const code = locale?.toLowerCase().split("-")[0];
@@ -135,12 +174,14 @@ function validate(values: FormValues): FieldErrors {
 }
 
 export function SymptomAssessmentForm({
+  userId,
   locale,
   consent,
   consentPending,
   consentError,
   onConsentChange,
 }: {
+  userId: string;
   locale?: string;
   consent: AiProcessingConsentState;
   consentPending: boolean;
@@ -150,20 +191,50 @@ export function SymptomAssessmentForm({
   const router = useRouter();
   const inFlight = useRef(false);
   const preferredLanguage = languageForLocale(locale);
-  const [values, setValues] = useState<FormValues>({
-    primary: "",
-    additional: "",
-    duration: "",
-    severity: "",
-    onset: "",
-    bodyLocation: "",
-    notes: "",
-    inputLanguage: preferredLanguage,
-    preferredLanguage,
-  });
+  const [values, setValues] = useState<FormValues>(() =>
+    initialValues(preferredLanguage),
+  );
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const savedDraft = readAssessmentDraft(userId);
+    if (isFormValues(savedDraft)) {
+      setValues(savedDraft);
+    } else {
+      setValues(initialValues(preferredLanguage));
+      if (savedDraft !== null) {
+        clearAssessmentDraft(userId);
+      }
+    }
+    setErrors({});
+    setSubmitError("");
+    setLoadedUserId(userId);
+  }, [preferredLanguage, userId]);
+
+  useEffect(() => {
+    if (loadedUserId !== userId) {
+      return;
+    }
+    const hasInput = [
+      values.primary,
+      values.additional,
+      values.duration,
+      values.severity,
+      values.onset,
+      values.bodyLocation,
+      values.notes,
+    ].some((value) => value.trim()) ||
+    values.inputLanguage !== preferredLanguage ||
+    values.preferredLanguage !== preferredLanguage;
+    if (hasInput) {
+      saveAssessmentDraft(userId, values);
+    } else {
+      clearAssessmentDraft(userId);
+    }
+  }, [loadedUserId, preferredLanguage, userId, values]);
 
   function updateField(field: AssessmentFieldName, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -213,6 +284,8 @@ export function SymptomAssessmentForm({
         inputLanguage: values.inputLanguage,
         preferredLanguage: values.preferredLanguage,
       });
+      saveActiveAssessmentId(userId, result.assessmentId);
+      clearAssessmentDraft(userId);
       router.push(`/assessments/${encodeURIComponent(result.assessmentId)}`);
     } catch (error) {
       setSubmitError(getErrorMessage(error));
@@ -220,6 +293,13 @@ export function SymptomAssessmentForm({
       inFlight.current = false;
       setSubmitting(false);
     }
+  }
+
+  function discardDraft() {
+    clearAssessmentDraft(userId);
+    setValues(initialValues(preferredLanguage));
+    setErrors({});
+    setSubmitError("");
   }
 
   return (
@@ -439,6 +519,14 @@ export function SymptomAssessmentForm({
           <Link className="stitch-button stitch-button-outline" href="/">
             Cancel
           </Link>
+          <button
+            className="text-button"
+            disabled={submitting}
+            onClick={discardDraft}
+            type="button"
+          >
+            Discard draft
+          </button>
         </div>
       </form>
     </div>

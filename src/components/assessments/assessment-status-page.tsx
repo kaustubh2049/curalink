@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { getAssessment, getErrorMessage } from "@/lib/api";
+import { ApiError, getAssessment, getErrorMessage } from "@/lib/api";
 import type { AssessmentRecord } from "@/lib/api";
 import { AssessmentReport } from "@/components/assessments/assessment-report";
+
+const POLL_INTERVAL_MS = 5000;
+
+function isActiveAssessment(status: AssessmentRecord["status"]): boolean {
+  return status === "pending" || status === "processing";
+}
 
 function statusLabel(status: AssessmentRecord["status"]): string {
   switch (status) {
@@ -20,6 +26,13 @@ function statusLabel(status: AssessmentRecord["status"]): string {
   }
 }
 
+function isTransientPollingError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return [408, 429, 500, 502, 503, 504].includes(error.status);
+  }
+  return error instanceof TypeError;
+}
+
 export function AssessmentStatusPage({
   assessmentId,
 }: {
@@ -31,26 +44,63 @@ export function AssessmentStatusPage({
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const controller = new AbortController();
+    if (!assessmentId.trim()) {
+      setAssessment(null);
+      setError("An assessment ID is required to load this report.");
+      setLoading(false);
+      return;
+    }
 
-    async function poll() {
+    let disposed = false;
+    let requestInFlight = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | undefined;
+
+    function scheduleNextPoll(): void {
+      if (disposed || timer || requestInFlight) {
+        return;
+      }
+      timer = setTimeout(() => {
+        timer = undefined;
+        void refresh();
+      }, POLL_INTERVAL_MS);
+    }
+
+    async function refresh(): Promise<void> {
+      if (disposed || requestInFlight) {
+        return;
+      }
+
+      requestInFlight = true;
+      const requestController = new AbortController();
+      controller = requestController;
+      let shouldPollAgain = false;
       try {
-        const latest = await getAssessment(assessmentId, controller.signal);
+        const latest = await getAssessment(
+          assessmentId,
+          requestController.signal,
+        );
         if (disposed) {
           return;
         }
         setAssessment(latest);
         setError("");
         setLoading(false);
-        if (latest.status === "pending" || latest.status === "processing") {
-          timer = setTimeout(() => void poll(), 2500);
-        }
+        shouldPollAgain = isActiveAssessment(latest.status);
       } catch (requestError) {
-        if (!disposed) {
-          setError(getErrorMessage(requestError));
-          setLoading(false);
+        if (disposed) {
+          return;
+        }
+        setError(getErrorMessage(requestError));
+        setLoading(false);
+        shouldPollAgain = isTransientPollingError(requestError);
+      } finally {
+        requestInFlight = false;
+        if (controller === requestController) {
+          controller = undefined;
+        }
+        if (shouldPollAgain) {
+          scheduleNextPoll();
         }
       }
     }
@@ -58,14 +108,14 @@ export function AssessmentStatusPage({
     setAssessment(null);
     setError("");
     setLoading(true);
-    void poll();
+    void refresh();
 
     return () => {
       disposed = true;
-      controller.abort();
       if (timer) {
         clearTimeout(timer);
       }
+      controller?.abort();
     };
   }, [assessmentId, retry]);
 

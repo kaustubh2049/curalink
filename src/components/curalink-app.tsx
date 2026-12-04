@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import Image from "next/image";
@@ -15,10 +15,15 @@ import {
   updateClinicianProfile,
   updatePatientProfile,
 } from "@/lib/api";
+import {
+  clearPatientAssessmentSession,
+  readActiveAssessmentId,
+} from "@/lib/assessment-session";
 import { AssessmentStatusPage } from "@/components/assessments/assessment-status-page";
 import { SymptomAssessmentForm } from "@/components/assessments/symptom-assessment-form";
 import { PatientAppShell } from "@/components/patient/patient-app-shell";
 import type { PatientNavigationPage } from "@/components/patient/patient-app-shell";
+import { PatientAssessmentHistory } from "@/components/patient/patient-assessment-history";
 import { PatientDashboard } from "@/components/patient/patient-dashboard";
 import {
   getPatientFeatureTitle,
@@ -1314,6 +1319,10 @@ export default function CuraLinkApp({
   const [successMessage, setSuccessMessage] = useState("");
   const [consentPending, setConsentPending] = useState(false);
   const [consentError, setConsentError] = useState("");
+  const [activeAssessmentId, setActiveAssessmentId] = useState<string | null>(
+    null,
+  );
+  const lastPatientUserId = useRef<string | null>(null);
 
   const refreshCurrentUser = useCallback(async () => {
     setLoadingUser(true);
@@ -1337,6 +1346,11 @@ export default function CuraLinkApp({
       return;
     }
     if (sessionStatus === "unauthenticated") {
+      if (lastPatientUserId.current) {
+        clearPatientAssessmentSession(lastPatientUserId.current);
+        lastPatientUserId.current = null;
+      }
+      setActiveAssessmentId(null);
       setCurrentUser(null);
       setLoadingUser(false);
       setAccountError("");
@@ -1344,6 +1358,15 @@ export default function CuraLinkApp({
       setLoadingUser(true);
     }
   }, [refreshCurrentUser, sessionStatus]);
+
+  useEffect(() => {
+    if (currentUser?.role === "patient") {
+      lastPatientUserId.current = currentUser.id;
+      setActiveAssessmentId(readActiveAssessmentId(currentUser.id));
+    } else {
+      setActiveAssessmentId(null);
+    }
+  }, [currentUser?.id, currentUser?.role]);
 
   async function beginSignIn() {
     setSignInPending(true);
@@ -1359,6 +1382,11 @@ export default function CuraLinkApp({
   async function beginSignOut() {
     setSigningOut(true);
     setAuthError("");
+    if (currentUser?.role === "patient") {
+      clearPatientAssessmentSession(currentUser.id);
+      lastPatientUserId.current = null;
+      setActiveAssessmentId(null);
+    }
     try {
       await signOut({ callbackUrl: "/" });
     } catch (error) {
@@ -1645,6 +1673,8 @@ export default function CuraLinkApp({
         "Symptom Assessment",
         "assessment",
         <SymptomAssessmentForm
+          key={currentUser.id}
+          userId={currentUser.id}
           locale={currentUser.profile.locale}
           consent={currentUser.aiProcessingConsent}
           consentPending={consentPending}
@@ -1665,6 +1695,14 @@ export default function CuraLinkApp({
     }
 
     if (view === "patient-feature" && feature) {
+      if (feature === "diagnosis-history") {
+        return patientShell(
+          "Diagnosis History",
+          "diagnosis-history",
+          <PatientAssessmentHistory />,
+        );
+      }
+
       return patientShell(
         getPatientFeatureTitle(feature),
         feature,
@@ -1701,6 +1739,7 @@ export default function CuraLinkApp({
           setEditing(true);
         }}
         successMessage={successMessage}
+        activeAssessmentId={activeAssessmentId}
         consentPending={consentPending}
         consentError={consentError}
         onConsentChange={(accepted) =>

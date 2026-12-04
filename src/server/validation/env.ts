@@ -1,10 +1,14 @@
 import { z } from "zod";
 
 const databaseEnvSchema = z.object({
-  MONGODB_URI: z.string().trim().min(1).refine(
-    (value) => !/[<>]/.test(value),
-    "MONGODB_URI must not contain placeholder values.",
-  ),
+  MONGODB_URI: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (value) => !/[<>]/.test(value),
+      "MONGODB_URI must not contain placeholder values.",
+    ),
 });
 
 const authEnvSchema = z.object({
@@ -14,11 +18,31 @@ const authEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
 });
 
+const aiEnvSchema = z.object({
+  GROQ_API_KEY: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (value) => !value.toLowerCase().includes("replace-with"),
+      "GROQ_API_KEY must contain a configured API key.",
+    ),
+  GROQ_MODEL: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[a-zA-Z0-9._/-]+$/, "GROQ_MODEL contains invalid characters.")
+    .default("openai/gpt-oss-120b"),
+});
+
 export type ServerEnvironment = z.infer<typeof databaseEnvSchema>;
 export type AuthEnvironment = z.infer<typeof authEnvSchema>;
+export type AIEnvironment = z.infer<typeof aiEnvSchema>;
 
 let validatedEnvironment: ServerEnvironment | null = null;
 let validatedAuthEnvironment: AuthEnvironment | null = null;
+let validatedAIEnvironment: AIEnvironment | null = null;
 
 export function getServerEnvironment(): ServerEnvironment {
   if (validatedEnvironment) {
@@ -38,10 +62,24 @@ export function getAuthEnvironment(): AuthEnvironment {
   if (validatedAuthEnvironment) {
     return validatedAuthEnvironment;
   }
+
   const result = authEnvSchema.safeParse(process.env);
   if (!result.success) {
     throw new Error("Authentication environment configuration is invalid.");
   }
   validatedAuthEnvironment = result.data;
   return validatedAuthEnvironment;
+}
+
+export function getAIEnvironment(): AIEnvironment {
+  if (validatedAIEnvironment) {
+    return validatedAIEnvironment;
+  }
+
+  const result = aiEnvSchema.safeParse(process.env);
+  if (!result.success) {
+    throw new Error("AI provider environment configuration is invalid.");
+  }
+  validatedAIEnvironment = result.data;
+  return validatedAIEnvironment;
 }

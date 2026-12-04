@@ -1,60 +1,85 @@
 import { loadEnvConfig } from "@next/env";
-import mongoose from "mongoose";
+import mongoose, { type HydratedDocument, type QueryFilter } from "mongoose";
 
 import connectDB from "../src/server/db/mongodb";
 import Assessment from "../src/server/models/Assessment";
+import type { IAssessment } from "../src/server/models/Assessment";
 import User from "../src/server/models/User";
 import PatientProfile from "../src/server/models/PatientProfile";
-
-import { generateAssessmentReport } from "../src/server/ai/gemini";
+import { generateAssessmentWithFallback } from "../src/server/ai/ai-provider";
+import { logAssessmentOperation } from "../src/server/ai/assessment-logger";
+import { reportSchema } from "../src/server/ai/assessment-report";
 
 loadEnvConfig(process.cwd());
 
 const POLL_INTERVAL = 3000;
 const JOB_LOCK_MINUTES = 10;
+const SAFE_FAILURE_MESSAGE =
+  "We couldn't complete this assessment. Please try again later or start a new assessment.";
 
 let stopping = false;
 
+type ClaimedAssessment = HydratedDocument<IAssessment>;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function claimNextAssessment() {
+async function claimNextAssessment(): Promise<{
+  assessment: ClaimedAssessment;
+  recoveredStaleLock: boolean;
+} | null> {
   const staleLockTime = new Date(Date.now() - JOB_LOCK_MINUTES * 60 * 1000);
+  const candidate = await Assessment.findOne({
+    $or: [
+      { status: "pending" },
+      {
+        status: "processing",
+        $or: [
+          { lockedAt: { $lt: staleLockTime } },
+          { lockedAt: { $exists: false } },
+        ],
+      },
+    ],
+  })
+    .sort({ createdAt: 1 })
+    .select("_id status lockedAt");
 
-  return Assessment.findOneAndUpdate(
-    {
-      $or: [
-        { status: "pending" },
-        {
-          status: "processing",
-          $or: [
-            { lockedAt: { $lt: staleLockTime } },
-            { lockedAt: { $exists: false } },
-          ],
-        },
-      ],
-    },
+  if (!candidate) {
+    return null;
+  }
+
+  const recoveredStaleLock = candidate.status === "processing";
+  const ownershipFilter: QueryFilter<IAssessment> = recoveredStaleLock
+    ? {
+        _id: candidate._id,
+        status: "processing",
+        ...(candidate.lockedAt
+          ? { lockedAt: candidate.lockedAt }
+          : { lockedAt: { $exists: false } }),
+      }
+    : { _id: candidate._id, status: "pending" };
+  const lockTime = new Date();
+  const assessment = await Assessment.findOneAndUpdate(
+    ownershipFilter,
     {
       $set: {
         status: "processing",
-        lockedAt: new Date(),
-        processingStartedAt: new Date(),
+        lockedAt: lockTime,
+        processingStartedAt: lockTime,
         lastError: null,
       },
       $inc: { attempts: 1 },
     },
-    {
-      new: true,
-      sort: { createdAt: 1 },
-    },
+    { new: true },
   );
+
+  return assessment ? { assessment, recoveredStaleLock } : null;
 }
 
 async function markFailed(
   assessmentId: mongoose.Types.ObjectId,
   lockTime: Date,
-  message: string,
 ) {
-  await Assessment.updateOne(
+  return Assessment.updateOne(
     {
       _id: assessmentId,
       status: "processing",
@@ -63,24 +88,58 @@ async function markFailed(
     {
       $set: {
         status: "failed",
-        lastError: message.slice(0, 500),
+        lastError: SAFE_FAILURE_MESSAGE,
         lockedAt: null,
       },
     },
   );
 }
 
-async function processAssessment(
-  assessment: NonNullable<Awaited<ReturnType<typeof claimNextAssessment>>>,
-) {
+async function releaseUnstartedClaim(
+  assessment: ClaimedAssessment,
+): Promise<boolean> {
   const lockTime = assessment.lockedAt;
+  if (!lockTime) {
+    return false;
+  }
+
+  const update = await Assessment.updateOne(
+    {
+      _id: assessment._id,
+      status: "processing",
+      lockedAt: lockTime,
+    },
+    {
+      $set: {
+        status: "pending",
+        lockedAt: null,
+      },
+    },
+  );
+  return update.modifiedCount > 0;
+}
+
+async function processAssessment(assessment: ClaimedAssessment): Promise<void> {
+  const lockTime = assessment.lockedAt;
+  const assessmentId = assessment._id.toString();
 
   if (!lockTime) {
+    logAssessmentOperation(
+      "ERROR",
+      "Claimed assessment has no processing lock.",
+      assessmentId,
+    );
     return;
   }
 
+  let stage = "patient account verification";
+
   try {
-    // 1. Load the patient.
+    logAssessmentOperation(
+      "INFO",
+      "Patient account verification started.",
+      assessmentId,
+    );
     const user = await User.findById(assessment.patientId);
 
     if (
@@ -91,28 +150,69 @@ async function processAssessment(
     ) {
       throw new Error("Patient account is not eligible for processing.");
     }
+    logAssessmentOperation(
+      "SUCCESS",
+      "Patient account verification successful.",
+      assessmentId,
+    );
 
-    // 2. Verify that consent is still valid.
+    stage = "AI consent verification";
+    logAssessmentOperation(
+      "INFO",
+      "AI consent verification started.",
+      assessmentId,
+    );
     const acceptedAt = user.aiProcessingConsentAcceptedAt?.getTime() ?? 0;
-
     const revokedAt = user.aiProcessingConsentRevokedAt?.getTime() ?? 0;
 
     if (!acceptedAt || acceptedAt <= revokedAt) {
       throw new Error("AI processing consent is missing or revoked.");
     }
+    logAssessmentOperation(
+      "SUCCESS",
+      "AI consent verification successful.",
+      assessmentId,
+    );
 
-    // 3. Load the patient's medical history.
+    stage = "medical context retrieval";
+    logAssessmentOperation(
+      "INFO",
+      "Medical context retrieval started.",
+      assessmentId,
+    );
     const profile = await PatientProfile.findOne({
       userId: user._id,
     }).lean();
-
-    // 4. Generate the assessment report using Gemini.
-    const report = await generateAssessmentReport(
-      assessment,
-      profile?.medicalContext,
+    logAssessmentOperation(
+      "SUCCESS",
+      "Medical context retrieval completed.",
+      assessmentId,
     );
 
-    // 5. Save the result only if this worker still owns the job.
+    stage = "AI generation";
+    logAssessmentOperation("INFO", "AI generation started.", assessmentId);
+    const generated = await generateAssessmentWithFallback(
+      assessment,
+      profile?.medicalContext,
+      assessmentId,
+    );
+
+    stage = "AI response validation";
+    logAssessmentOperation(
+      "INFO",
+      "AI response validation started.",
+      assessmentId,
+    );
+    const validation = reportSchema.safeParse(generated.report);
+    if (!validation.success) {
+      throw new Error("AI provider returned an invalid report.");
+    }
+    logAssessmentOperation(
+      "SUCCESS",
+      "AI response validation successful.",
+      assessmentId,
+    );
+
     const update = await Assessment.updateOne(
       {
         _id: assessment._id,
@@ -122,7 +222,9 @@ async function processAssessment(
       {
         $set: {
           status: "completed",
-          result: report,
+          result: validation.data,
+          aiProvider: generated.provider,
+          aiModel: generated.model,
           completedAt: new Date(),
           lockedAt: null,
           lastError: null,
@@ -131,59 +233,137 @@ async function processAssessment(
     );
 
     if (update.modifiedCount === 0) {
-      console.warn(
-        `Assessment ${assessment._id} was no longer owned by this worker.`,
+      logAssessmentOperation(
+        "WARN",
+        "Assessment lock changed; this worker did not save its result.",
+        assessmentId,
       );
       return;
     }
 
-    console.log(`Assessment ${assessment._id} completed.`);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Assessment processing failed.";
-
-    await markFailed(assessment._id, lockTime, message);
-
-    console.error(`Assessment ${assessment._id} failed: ${message}`);
-  }
-}
-
-async function startWorker() {
-  await connectDB();
-
-  console.log("CuraLink assessment worker started.");
-
-  while (!stopping) {
+    logAssessmentOperation("SUCCESS", "Report saved successfully.", assessmentId);
+    logAssessmentOperation(
+      "SUCCESS",
+      `Assessment completed using ${generated.provider} (${generated.model}).`,
+      assessmentId,
+    );
+  } catch {
     try {
-      const assessment = await claimNextAssessment();
-
-      if (!assessment) {
-        await sleep(POLL_INTERVAL);
-        continue;
+      const update = await markFailed(assessment._id, lockTime);
+      if (update.modifiedCount === 0) {
+        logAssessmentOperation(
+          "WARN",
+          "Assessment lock changed; this worker did not mark it failed.",
+          assessmentId,
+        );
+        return;
       }
-
-      console.log(`Processing assessment ${assessment._id}`);
-
-      await processAssessment(assessment);
-    } catch (error) {
-      console.error("Worker error:", error);
-      await sleep(5000);
+      logAssessmentOperation(
+        "ERROR",
+        `Assessment failed during ${stage}.`,
+        assessmentId,
+      );
+    } catch {
+      logAssessmentOperation(
+        "ERROR",
+        `Assessment failure state could not be saved after ${stage}.`,
+        assessmentId,
+      );
+      throw new Error("Unable to persist assessment failure state.");
     }
   }
-
-  await mongoose.disconnect();
-  console.log("Assessment worker stopped.");
 }
 
-process.on("SIGINT", () => {
-  stopping = true;
-});
+async function startWorker(): Promise<void> {
+  logAssessmentOperation("INFO", "Assessment worker starting.");
 
-process.on("SIGTERM", () => {
-  stopping = true;
-});
+  try {
+    await connectDB();
+    logAssessmentOperation("SUCCESS", "MongoDB connection successful.");
 
-startWorker().catch((error) => {
-  console.error("Unable to start assessment worker:", error);
+    let waitingLogged = false;
+    while (!stopping) {
+      try {
+        const claimed = await claimNextAssessment();
+
+        if (!claimed) {
+          if (!waitingLogged) {
+            logAssessmentOperation(
+              "INFO",
+              "Worker waiting for pending assessments.",
+            );
+            waitingLogged = true;
+          }
+          await sleep(POLL_INTERVAL);
+          continue;
+        }
+
+        if (stopping) {
+          const released = await releaseUnstartedClaim(claimed.assessment);
+          logAssessmentOperation(
+            released ? "INFO" : "WARN",
+            released
+              ? "Claim released because the worker is shutting down."
+              : "Unstarted claim could not be released during shutdown.",
+            claimed.assessment._id.toString(),
+          );
+          break;
+        }
+
+        const assessmentId = claimed.assessment._id.toString();
+        waitingLogged = false;
+        if (claimed.recoveredStaleLock) {
+          logAssessmentOperation(
+            "WARN",
+            "Stale assessment lock detected and recovered.",
+            assessmentId,
+          );
+        } else {
+          logAssessmentOperation(
+            "INFO",
+            "Pending assessment discovered.",
+            assessmentId,
+          );
+        }
+        logAssessmentOperation(
+          "SUCCESS",
+          "Assessment successfully claimed.",
+          assessmentId,
+        );
+
+        await processAssessment(claimed.assessment);
+      } catch {
+        logAssessmentOperation(
+          "ERROR",
+          "Worker could not claim or process the next assessment; retrying.",
+        );
+        await sleep(5000);
+      }
+    }
+  } finally {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
+    logAssessmentOperation("INFO", "Worker shutting down.");
+  }
+}
+
+function requestShutdown(signal: "SIGINT" | "SIGTERM"): void {
+  if (stopping) {
+    return;
+  }
+
+  stopping = true;
+  logAssessmentOperation(
+    "INFO",
+    `${signal} received; the current assessment will finish before shutdown.`,
+  );
+}
+
+process.on("SIGINT", () => requestShutdown("SIGINT"));
+process.on("SIGTERM", () => requestShutdown("SIGTERM"));
+
+startWorker().catch(() => {
+  logAssessmentOperation("ERROR", "Assessment worker could not start.");
   process.exitCode = 1;
 });

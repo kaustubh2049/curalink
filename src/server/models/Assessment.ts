@@ -34,6 +34,8 @@ export interface IAssessment {
 
   inputLanguage: string;
   preferredLanguage: string;
+  aiProvider?: "groq" | "ollama";
+  aiModel?: string;
 
   status: AssessmentStatus;
   attempts: number;
@@ -54,6 +56,15 @@ const AssessmentSchema = new Schema<IAssessment>(
       ref: "User",
       required: true,
       index: true,
+    },
+    aiProvider: {
+      type: String,
+      enum: ["groq", "ollama"],
+    },
+
+    aiModel: {
+      type: String,
+      trim: true,
     },
 
     symptoms: {

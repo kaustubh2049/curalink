@@ -18,8 +18,7 @@ const featureDetails: Record<
     title: "Diagnosis History",
     description:
       "Review past symptom assessments and their completed reports.",
-    missing:
-      "Assessment history is unavailable because the backend does not currently provide an assessment-list endpoint.",
+    missing: "Your saved assessments will appear in the history list.",
   },
   "medicine-analyzer": {
     title: "Medicine Analyzer",
@@ -88,8 +87,8 @@ export function PatientFeaturePage({ feature }: { feature: PatientFeature }) {
         <h3>This section is not connected yet</h3>
         <p className="stitch-body">{details.missing}</p>
         <p className="stitch-caption">
-          Sample appointments, doctors, messages, records, or assessment
-          history are intentionally not shown.
+          Sample appointments, doctors, messages, and records are intentionally
+          not shown.
         </p>
         {feature === "diagnosis-history" ? (
           <Link

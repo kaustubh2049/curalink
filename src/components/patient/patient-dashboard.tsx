@@ -37,6 +37,7 @@ const quickActions = [
 export function PatientDashboard({
   user,
   profile,
+  activeAssessmentId,
   onEdit,
   successMessage,
   consentPending,
@@ -45,6 +46,7 @@ export function PatientDashboard({
 }: {
   user: CurrentUser;
   profile: PatientProfile;
+  activeAssessmentId: string | null;
   onEdit: () => void;
   successMessage: string;
   consentPending: boolean;
@@ -120,6 +122,23 @@ export function PatientDashboard({
         </article>
       </section>
 
+      {activeAssessmentId ? (
+        <section className="stitch-card dashboard-active-assessment">
+          <div>
+            <p className="stitch-kicker">Your latest assessment</p>
+            <p className="stitch-body">
+              Return to the saved assessment to see its current status or report.
+            </p>
+          </div>
+          <Link
+            className="stitch-button stitch-button-outline"
+            href={`/assessments/${encodeURIComponent(activeAssessmentId)}`}
+          >
+            View assessment
+          </Link>
+        </section>
+      ) : null}
+
       <section className="dashboard-quick-actions" aria-labelledby="quick-actions-title">
         <h2 className="stitch-section-title" id="quick-actions-title">
           Quick Actions
@@ -171,11 +190,14 @@ export function PatientDashboard({
               ◷
             </span>
             <p>
-              Assessment history is not available yet. The backend does not
-              currently provide an assessment-list endpoint.
+              Review all your saved symptom assessments and open completed
+              reports from your diagnosis history.
             </p>
-            <Link className="stitch-button stitch-button-outline" href="/assessments/new">
-              Start a new assessment
+            <Link
+              className="stitch-button stitch-button-outline"
+              href="/patient/diagnosis-history"
+            >
+              View assessment history
             </Link>
           </div>
         </article>

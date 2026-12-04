@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "worker:assessments": "tsx scripts/assessment-worker.ts",
     "dev": "next dev --turbopack",
+    "dev:all": "concurrently --kill-others-on-fail --names \"web,worker\" --prefix-colors \"cyan,magenta\" \"npm:dev\" \"npm:worker:assessments\"",
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
@@ -14,7 +16,7 @@
     "db:check-transactions": "tsx scripts/check-mongo-transactions.ts"
   },
   "dependencies": {
-    "@google/genai": "^2.32.0",
+    "groq-sdk": "^1.6.0",
     "mongoose": "^9.13.1",
     "next": "15.5.29",
     "next-auth": "^4.24.15",
@@ -28,6 +30,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "concurrently": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "mongodb-memory-server": "^11.4.0",

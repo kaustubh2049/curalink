@@ -26,10 +26,10 @@ export function AiProcessingConsentPanel({
       </div>
       <p className="stitch-body">
         If enabled, your submitted symptoms and saved medical context are sent
-        to Google Gemini to create an informational report. The report is not a
-        diagnosis or a replacement for professional or emergency care. You can
-        revoke consent at any time; revoking may not stop processing that is
-        already underway.
+        to Groq, or to the local Ollama fallback if Groq is unavailable, to
+        create an informational report. The report is not a diagnosis or a
+        replacement for professional or emergency care. You can revoke consent
+        at any time; revoking may not stop processing that is already underway.
       </p>
       {error ? (
         <p className="patient-inline-error" role="alert">

@@ -19,23 +19,34 @@ succeeds and `503` when the connection is unavailable.
 ## Patient AI assessments
 
 Configure Google OAuth and MongoDB in `.env.local` as described above and in
-`.env.example`. Set `GEMINI_API_KEY` in `.env.local`; it is used only by the
-server-side assessment worker and must not be exposed to the browser.
+`.env.example`. Set `GROQ_API_KEY` in `.env.local`; it is used only by the
+server-side assessment worker and must not be exposed to the browser. Groq uses
+`openai/gpt-oss-120b` by default. If Groq fails after bounded retries, the
+worker falls back to the local Ollama model `qwen3:4b` at
+`http://127.0.0.1:11434`. Pull the model before going offline; Ollama generation
+itself does not require internet access.
 
-Run the app and worker in separate terminals:
+For local development, start Ollama and download its model once (the fallback
+is used when Groq is unavailable):
 
 ```bash
-npm run dev
+ollama serve
 ```
 
 ```bash
-npx tsx scripts/assessment-worker.ts
+ollama pull qwen3:4b
+```
+
+Start the app and assessment worker together:
+
+```bash
+npm run dev:all
 ```
 
 Sign in with Google, register or sign in as a patient, enable AI assessment
 consent, and submit symptoms from the patient dashboard. The report page polls
-the assessment status until processing completes. Assessment history is not
-available yet because the backend does not currently provide a list endpoint.
+the assessment status until processing completes. Use Diagnosis History to view
+all saved assessments and open an assessment's status or report page.
 
 ## Getting Started
 

@@ -9,6 +9,38 @@ import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 import { readValidatedJson } from "@/server/validation/request";
 import { symptomAssessmentCreateSchema } from "@/server/validation/schemas";
 
+export async function GET(request: Request) {
+  const correlationId = getCorrelationId(request);
+
+  try {
+    const user = await requireRole(["patient"]);
+    await connectDB();
+
+    const assessments = await Assessment.find({ patientId: user._id })
+      .select(
+        "status symptoms.primary symptoms.severity createdAt completedAt result.urgency",
+      )
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return NextResponse.json({
+      success: true,
+      correlationId,
+      data: assessments.map((assessment) => ({
+        assessmentId: assessment._id.toString(),
+        primarySymptom: assessment.symptoms.primary,
+        severity: assessment.symptoms.severity,
+        status: assessment.status,
+        urgency: assessment.result?.urgency ?? null,
+        createdAt: assessment.createdAt.toISOString(),
+        completedAt: assessment.completedAt?.toISOString() ?? null,
+      })),
+    });
+  } catch (error) {
+    return errorResponse(error, correlationId);
+  }
+}
+
 export async function POST(request: Request) {
   const correlationId = getCorrelationId(request);
 
