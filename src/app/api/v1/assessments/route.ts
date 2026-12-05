@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/server/db/mongodb";
 import { requireRole } from "@/server/auth/guards";
 import Assessment from "@/server/models/Assessment";
+import { processPendingAssessment } from "@/server/assessments/process-assessment";
 
 import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 
@@ -76,14 +77,21 @@ export async function POST(request: Request) {
       preferredLanguage: input.preferredLanguage,
       status: "pending",
     });
-    // 6. Return the newly created assessment.
+    // 6. Claim and process this record through the worker's existing pipeline.
+    // The atomic pending-to-processing transition prevents a worker/API race.
+    await processPendingAssessment(assessment._id.toString());
+    const processedAssessment = await Assessment.findById(assessment._id)
+      .select("status")
+      .lean();
+
+    // 7. Return the record's latest status so the status page can load its result.
     return NextResponse.json(
       {
         success: true,
         correlationId,
         data: {
           assessmentId: assessment._id.toString(),
-          status: assessment.status,
+          status: processedAssessment?.status ?? assessment.status,
           createdAt: assessment.createdAt,
         },
       },

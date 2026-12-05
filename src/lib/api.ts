@@ -161,6 +161,8 @@ export class ApiError extends Error {
   }
 }
 
+export const SESSION_EXPIRED_EVENT = "curalink:session-expired";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -398,6 +400,9 @@ async function requestData(
     headers,
     credentials: "same-origin",
   });
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
 
   let payload: ApiErrorBody;
   try {

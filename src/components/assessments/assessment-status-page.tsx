@@ -44,22 +44,39 @@ export function AssessmentStatusPage({
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!assessmentId.trim()) {
-      setAssessment(null);
-      setError("An assessment ID is required to load this report.");
-      setLoading(false);
-      return;
-    }
-
     let disposed = false;
     let requestInFlight = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let controller: AbortController | undefined;
+    let pollAttempt = 0;
+    let currentStatus: AssessmentRecord["status"] | "unknown" = "unknown";
+    let stopReason: string | null = null;
+
+    if (!assessmentId.trim()) {
+      setAssessment(null);
+      setError("An assessment ID is required to load this report.");
+      setLoading(false);
+      stopReason = "invalid-assessment-id";
+      console.info("[assessment-poll] stopped", {
+        assessmentId,
+        status: currentStatus,
+        pollAttempt,
+        reason: stopReason,
+      });
+      return;
+    }
 
     function scheduleNextPoll(): void {
       if (disposed || timer || requestInFlight) {
         return;
       }
+      const nextPollAt = new Date(Date.now() + POLL_INTERVAL_MS).toISOString();
+      console.info("[assessment-poll] scheduled", {
+        assessmentId,
+        status: currentStatus,
+        pollAttempt,
+        nextPollAt,
+      });
       timer = setTimeout(() => {
         timer = undefined;
         void refresh();
@@ -74,26 +91,100 @@ export function AssessmentStatusPage({
       requestInFlight = true;
       const requestController = new AbortController();
       controller = requestController;
+      const attempt = ++pollAttempt;
+      const startedAt = new Date();
       let shouldPollAgain = false;
+      console.info("[assessment-poll] request started", {
+        assessmentId,
+        status: currentStatus,
+        pollAttempt: attempt,
+        startedAt: startedAt.toISOString(),
+      });
       try {
         const latest = await getAssessment(
           assessmentId,
           requestController.signal,
         );
+        const endedAt = new Date();
         if (disposed) {
+          console.info("[assessment-poll] response received after cleanup", {
+            assessmentId,
+            status: latest.status,
+            pollAttempt: attempt,
+            startedAt: startedAt.toISOString(),
+            endedAt: endedAt.toISOString(),
+            durationMs: endedAt.getTime() - startedAt.getTime(),
+            stopReason,
+          });
           return;
         }
         setAssessment(latest);
         setError("");
         setLoading(false);
+        currentStatus = latest.status;
         shouldPollAgain = isActiveAssessment(latest.status);
+        console.info("[assessment-poll] response received", {
+          assessmentId,
+          status: latest.status,
+          recordIdMatches: latest._id === assessmentId,
+          resultExists: latest.result != null,
+          resultIsEmpty:
+            latest.result == null
+              ? null
+              : Object.keys(latest.result).length === 0,
+          pollAttempt: attempt,
+          startedAt: startedAt.toISOString(),
+          endedAt: endedAt.toISOString(),
+          durationMs: endedAt.getTime() - startedAt.getTime(),
+        });
+        if (!shouldPollAgain) {
+          stopReason = `terminal-status:${latest.status}`;
+          console.info("[assessment-poll] stopped", {
+            assessmentId,
+            status: latest.status,
+            pollAttempt: attempt,
+            reason: stopReason,
+          });
+        }
       } catch (requestError) {
         if (disposed) {
+          const endedAt = new Date();
+          console.info("[assessment-poll] request aborted after cleanup", {
+            assessmentId,
+            status: currentStatus,
+            pollAttempt: attempt,
+            startedAt: startedAt.toISOString(),
+            endedAt: endedAt.toISOString(),
+            durationMs: endedAt.getTime() - startedAt.getTime(),
+            stopReason,
+          });
           return;
         }
+        const endedAt = new Date();
         setError(getErrorMessage(requestError));
         setLoading(false);
         shouldPollAgain = isTransientPollingError(requestError);
+        console.info("[assessment-poll] request failed", {
+          assessmentId,
+          status: currentStatus,
+          apiErrorStatus:
+            requestError instanceof ApiError ? requestError.status : null,
+          apiErrorCode:
+            requestError instanceof ApiError ? requestError.code ?? null : null,
+          pollAttempt: attempt,
+          startedAt: startedAt.toISOString(),
+          endedAt: endedAt.toISOString(),
+          durationMs: endedAt.getTime() - startedAt.getTime(),
+        });
+        if (!shouldPollAgain) {
+          stopReason = "non-transient-error";
+          console.info("[assessment-poll] stopped", {
+            assessmentId,
+            status: currentStatus,
+            pollAttempt: attempt,
+            reason: stopReason,
+          });
+        }
       } finally {
         requestInFlight = false;
         if (controller === requestController) {
@@ -112,6 +203,15 @@ export function AssessmentStatusPage({
 
     return () => {
       disposed = true;
+      if (!stopReason) {
+        stopReason = "effect-cleanup";
+        console.info("[assessment-poll] stopped", {
+          assessmentId,
+          status: currentStatus,
+          pollAttempt,
+          reason: stopReason,
+        });
+      }
       if (timer) {
         clearTimeout(timer);
       }

@@ -13,11 +13,13 @@ interface RouteContext {
 
 export async function GET(request: Request, context: RouteContext) {
   const correlationId = getCorrelationId(request);
+  let requestedAssessmentId: string | null = null;
 
   try {
     const user = await requireRole(["patient"]);
 
     const { assessmentId } = await context.params;
+    requestedAssessmentId = assessmentId;
 
     if (!mongoose.Types.ObjectId.isValid(assessmentId)) {
       throw new AppError("VALIDATION_ERROR", "Invalid assessment ID.", 400);
@@ -38,12 +40,36 @@ export async function GET(request: Request, context: RouteContext) {
       throw new AppError("NOT_FOUND", "Assessment not found.", 404);
     }
 
+    const resultExists = assessment.result != null;
+    const resultIsEmpty =
+      assessment.result == null
+        ? null
+        : Object.keys(assessment.result).length === 0;
+    console.info("[assessment-read]", {
+      assessmentId,
+      database: mongoose.connection.name,
+      status: assessment.status,
+      resultExists,
+      resultIsEmpty,
+      responseStatus: 200,
+    });
+
     return NextResponse.json({
       success: true,
       correlationId,
       data: assessment,
     });
   } catch (error) {
-    return errorResponse(error, correlationId);
+    const response = errorResponse(error, correlationId);
+    console.warn("[assessment-read]", {
+      assessmentId: requestedAssessmentId,
+      database:
+        mongoose.connection.readyState === 1 ? mongoose.connection.name : null,
+      status: null,
+      resultExists: false,
+      resultIsEmpty: null,
+      responseStatus: response.status,
+    });
+    return response;
   }
 }

@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  getCurrentUser,
   getErrorMessage,
   registerClinician,
   registerPatient,
@@ -15,6 +14,7 @@ import {
   updateClinicianProfile,
   updatePatientProfile,
 } from "@/lib/api";
+import { useCurrentUser } from "@/app/providers";
 import {
   clearPatientAssessmentSession,
   readActiveAssessmentId,
@@ -1297,10 +1297,14 @@ export default function CuraLinkApp({
   feature?: PatientFeature;
 }) {
   const { data: session, status: sessionStatus } = useSession();
+  const {
+    currentUser,
+    loadingUser,
+    accountError,
+    refreshCurrentUser,
+    updateCurrentUser,
+  } = useCurrentUser();
   const router = useRouter();
-  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
-  const [loadingUser, setLoadingUser] = useState(true);
-  const [accountError, setAccountError] = useState("");
   const [signInPending, setSignInPending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -1324,40 +1328,15 @@ export default function CuraLinkApp({
   );
   const lastPatientUserId = useRef<string | null>(null);
 
-  const refreshCurrentUser = useCallback(async () => {
-    setLoadingUser(true);
-    setAccountError("");
-    try {
-      const user = await getCurrentUser();
-      setCurrentUser(user);
-      return user;
-    } catch (error) {
-      setCurrentUser(null);
-      setAccountError(getErrorMessage(error));
-      throw error;
-    } finally {
-      setLoadingUser(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (sessionStatus === "authenticated") {
-      void refreshCurrentUser().catch(() => undefined);
-      return;
-    }
     if (sessionStatus === "unauthenticated") {
       if (lastPatientUserId.current) {
         clearPatientAssessmentSession(lastPatientUserId.current);
         lastPatientUserId.current = null;
       }
       setActiveAssessmentId(null);
-      setCurrentUser(null);
-      setLoadingUser(false);
-      setAccountError("");
-    } else {
-      setLoadingUser(true);
     }
-  }, [refreshCurrentUser, sessionStatus]);
+  }, [sessionStatus]);
 
   useEffect(() => {
     if (currentUser?.role === "patient") {
@@ -1488,9 +1467,8 @@ export default function CuraLinkApp({
     setConsentError("");
     try {
       const aiProcessingConsent = await updateAiProcessingConsent(accepted);
-      setCurrentUser((user) =>
-        user ? { ...user, aiProcessingConsent } : user,
-      );
+      updateCurrentUser((user) => ({ ...user, aiProcessingConsent }));
+      await refreshCurrentUser();
     } catch (error) {
       setConsentError(getErrorMessage(error));
     } finally {

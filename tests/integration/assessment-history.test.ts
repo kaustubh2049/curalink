@@ -25,6 +25,7 @@ vi.mock("@/server/db/mongodb", () => ({
 }));
 
 import { GET as getAssessmentHistory } from "@/app/api/v1/assessments/route";
+import { GET as getAssessment } from "@/app/api/v1/assessments/[assessmentId]/route";
 import Assessment from "@/server/models/Assessment";
 import User from "@/server/models/User";
 
@@ -159,5 +160,35 @@ describe("GET /api/v1/assessments", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual([]);
+  });
+});
+
+describe("GET /api/v1/assessments/[assessmentId]", () => {
+  it("returns a completed assessment with its persisted report", async () => {
+    const patient = await createPatient("completed-report@example.com");
+    const completedAt = new Date("2026-03-01T12:00:00.000Z");
+    const assessment = await createAssessment(
+      patient._id,
+      "Test symptom",
+      completedAt,
+      "completed",
+    );
+    mocks.requireRole.mockResolvedValue(patient);
+
+    const response = await getAssessment(
+      new Request(
+        `http://localhost/api/v1/assessments/${assessment._id.toString()}`,
+      ),
+      { params: Promise.resolve({ assessmentId: assessment._id.toString() }) },
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data.status).toBe("completed");
+    expect(body.data.result).toMatchObject({
+      summary: "Completed report",
+      urgency: "routine",
+      disclaimer: "For information only.",
+    });
   });
 });

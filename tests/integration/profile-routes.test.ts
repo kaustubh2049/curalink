@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   requireUser: vi.fn(),
   connectDB: vi.fn(),
+  processPendingAssessment: vi.fn(),
 }));
 
 vi.mock("@/server/auth/guards", () => ({
@@ -24,6 +25,10 @@ vi.mock("@/server/auth/guards", () => ({
 
 vi.mock("@/server/db/mongodb", () => ({
   default: mocks.connectDB,
+}));
+
+vi.mock("@/server/assessments/process-assessment", () => ({
+  processPendingAssessment: mocks.processPendingAssessment,
 }));
 
 import { PATCH as updatePatientProfile } from "@/app/api/v1/me/patient-profile/route";
@@ -128,12 +133,14 @@ beforeAll(async () => {
 
 beforeEach(() => {
   mocks.connectDB.mockResolvedValue(undefined);
+  mocks.processPendingAssessment.mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
   mocks.requireRole.mockReset();
   mocks.requireUser.mockReset();
   mocks.connectDB.mockReset();
+  mocks.processPendingAssessment.mockReset();
 
   await Promise.all([
     Assessment.deleteMany({}),
@@ -691,6 +698,12 @@ describe("GET /api/v1/me", () => {
         user.aiProcessingConsentAcceptedAt = new Date();
         await user.save();
         mocks.requireRole.mockResolvedValue(user);
+        mocks.processPendingAssessment.mockImplementation(async (id) => {
+          await Assessment.updateOne(
+            { _id: id },
+            { $set: { status: "completed" } },
+          );
+        });
 
         const response = await createAssessment(
           postRequest("/api/v1/assessments", submission),
@@ -699,7 +712,10 @@ describe("GET /api/v1/me", () => {
 
         expect(response.status).toBe(201);
         expect(body.data.assessmentId).toBeTruthy();
-        expect(body.data.status).toBe("pending");
+        expect(body.data.status).toBe("completed");
+        expect(mocks.processPendingAssessment).toHaveBeenCalledWith(
+          body.data.assessmentId,
+        );
         expect(await Assessment.countDocuments()).toBe(1);
       });
     });
