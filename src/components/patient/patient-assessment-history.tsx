@@ -36,8 +36,18 @@ function AssessmentSharing({ assessmentId }: { assessmentId: string }) {
     setShared((current) => grant ? [...new Set([...current, selected])] : current.filter((id) => id !== selected));
     setMessage(grant ? "Report shared with the selected clinician." : "Report access revoked.");
   }
-  if (!clinicians.length) return <p className="stitch-caption">An accepted appointment is required before you can share this report.</p>;
-  return <div className="assessment-sharing"><label>Share this report with<select value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">Choose a connected clinician</option>{clinicians.map((clinician) => <option value={clinician.id} key={clinician.id}>{clinician.name}</option>)}</select></label>{selected ? shared.includes(selected) ? <button type="button" onClick={() => void update(false)}>Revoke report access</button> : <button type="button" onClick={() => void update(true)}>Share report</button> : null}{message ? <p role="status">{message}</p> : null}</div>;
+  if (!clinicians.length) return <div className="assessment-sharing assessment-sharing-unavailable"><span aria-hidden="true">🔒</span><p>An accepted appointment is required before you can share this report with a clinician.</p></div>;
+  const selectedClinician = clinicians.find((clinician) => clinician.id === selected);
+  const isShared = Boolean(selected && shared.includes(selected));
+  return <div className="assessment-sharing">
+    <div className="assessment-sharing-heading"><span aria-hidden="true">↗</span><div><strong>Share with your care team</strong><p>Only the clinician you select can view this report. You can revoke access at any time.</p></div></div>
+    <div className="assessment-sharing-controls">
+      <label>Connected clinician<select value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">Choose a clinician</option>{clinicians.map((clinician) => <option value={clinician.id} key={clinician.id}>{clinician.name}</option>)}</select></label>
+      {selected ? <div className={`assessment-share-state${isShared ? " is-shared" : ""}`}><span aria-hidden="true">{isShared ? "✓" : "•"}</span>{isShared ? `Shared with ${selectedClinician?.name ?? "clinician"}` : "Private · not shared"}</div> : null}
+      {selected ? isShared ? <button className="assessment-share-button assessment-share-revoke" type="button" onClick={() => void update(false)}>Revoke access</button> : <button className="assessment-share-button" type="button" onClick={() => void update(true)}>Share report</button> : null}
+    </div>
+    {message ? <p className="assessment-share-message" role="status">{message}</p> : null}
+  </div>;
 }
 
 function statusLabel(status: AssessmentHistoryItem["status"]): string {
@@ -160,6 +170,8 @@ export function PatientAssessmentHistory() {
           {assessments.map((assessment) => (
             <article className="stitch-card assessment-history-item" key={assessment.assessmentId}>
               <Link className="assessment-history-item-main" href={`/assessments/${encodeURIComponent(assessment.assessmentId)}`}>
+                <span className="assessment-history-icon" aria-hidden="true">✚</span>
+                <span className="assessment-history-copy">
                 <p className="stitch-kicker">
                   {new Date(assessment.createdAt).toLocaleString()}
                 </p>
@@ -170,7 +182,9 @@ export function PatientAssessmentHistory() {
                     ? ` · Completed ${new Date(assessment.completedAt).toLocaleString()}`
                     : ""}
                 </p>
+                </span>
               </Link>
+              <div className="assessment-history-item-actions">
               <div className="assessment-history-item-meta">
                 <span
                   className={`stitch-status stitch-status-${assessment.status}`}
@@ -187,6 +201,7 @@ export function PatientAssessmentHistory() {
                 <span className="assessment-history-open" aria-hidden="true">
                   View report →
                 </span>
+              </div>
               </div>
               {assessment.status === "completed" ? <AssessmentSharing assessmentId={assessment.assessmentId} /> : null}
             </article>

@@ -5742,6 +5742,163 @@ h3 {
   }
 }
 
+/* Assessment history and clinician review workspace */
+.assessment-history-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.1rem 1.4rem;
+  padding: 1.2rem;
+  border: 1px solid #dfe6f0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgb(42 62 96 / 6%);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.assessment-history-item:hover {
+  transform: none;
+  border-color: #c9d4f2;
+  box-shadow: 0 14px 34px rgb(42 62 96 / 10%);
+}
+
+.assessment-history-item-main {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.assessment-history-icon {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #e8edff, #eaf8f3);
+  color: #5369d7;
+  font-size: 1.25rem;
+}
+
+.assessment-history-copy { min-width: 0; display: grid; gap: 0.24rem; }
+.assessment-history-copy .stitch-kicker { margin: 0; color: #718096; font-size: 0.68rem; }
+.assessment-history-copy h3 { margin: 0; color: #283851; font-size: 1rem; }
+.assessment-history-copy .stitch-caption { margin: 0; color: #728097; font-size: 0.73rem; }
+
+.assessment-history-item-actions { display: flex; align-items: center; justify-content: flex-end; }
+.assessment-history-item-meta { justify-content: flex-end; gap: 0.45rem; }
+.assessment-history-item-meta .stitch-status { padding: 0.36rem 0.6rem; border: 0; border-radius: 999px; font-size: 0.66rem; }
+.assessment-history-item-meta .stitch-status-good,
+.assessment-history-item-meta .stitch-status-completed,
+.assessment-history-item-meta .urgency-routine { background: #e6f6ed; color: #28734f; }
+.assessment-history-item-meta .stitch-status-pending,
+.assessment-history-item-meta .stitch-status-processing,
+.assessment-history-item-meta .urgency-urgent { background: #fff3d9; color: #8a6208; }
+.assessment-history-item-meta .urgency-emergency { background: #ffe8e8; color: #a03f47; }
+.assessment-history-open { color: #5369d7; font-size: 0.72rem; font-weight: 750; }
+
+.assessment-sharing {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid #e2e8f2;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #f8faff, #f6fbf9);
+}
+
+.assessment-sharing-heading { display: flex; align-items: flex-start; gap: 0.65rem; }
+.assessment-sharing-heading > span { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 10px; background: #e9edff; color: #5268d5; font-weight: 800; }
+.assessment-sharing-heading strong { color: #33445f; font-size: 0.8rem; }
+.assessment-sharing-heading p { margin: 0.2rem 0 0; color: #738096; font-size: 0.7rem; line-height: 1.45; }
+.assessment-sharing-controls { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(150px, 1fr) auto; align-items: end; gap: 0.7rem; }
+.assessment-sharing-controls label { display: grid; gap: 0.35rem; color: #58677d; font-size: 0.69rem; font-weight: 700; }
+.assessment-sharing-controls select { width: 100%; min-height: 42px; padding: 0.55rem 0.7rem; border: 1px solid #d5deec; border-radius: 10px; background: #fff; color: #34445d; font: inherit; font-size: 0.75rem; }
+.assessment-share-state { display: flex; align-items: center; gap: 0.4rem; min-height: 40px; color: #7c8798; font-size: 0.7rem; }
+.assessment-share-state > span { color: #9ba6b6; font-size: 1rem; }
+.assessment-share-state.is-shared { color: #28734f; font-weight: 700; }
+.assessment-share-state.is-shared > span { color: #309267; }
+.assessment-share-button { min-height: 40px; padding: 0.55rem 0.8rem; border: 1px solid #5369dc; border-radius: 10px; background: #596ee3; color: white; cursor: pointer; font-size: 0.7rem; font-weight: 750; white-space: nowrap; }
+.assessment-share-revoke { border-color: #d4dce8; background: #fff; color: #56657b; }
+.assessment-share-message { margin: 0; color: #31815e; font-size: 0.7rem; }
+.assessment-sharing-unavailable { display: flex; align-items: center; gap: 0.65rem; color: #718096; }
+.assessment-sharing-unavailable > span { color: #7c8ce0; }
+.assessment-sharing-unavailable p { margin: 0; font-size: 0.72rem; }
+
+.cl-reviews-page > .cl-page-intro { align-items: center; }
+.cl-reviews-page > .cl-page-intro h2 { margin-bottom: 0.3rem; color: #253650; }
+.cl-reviews-page > .cl-page-intro p:last-child { margin: 0; color: #68778d; font-size: 0.82rem; }
+.cl-review-total { padding: 0.45rem 0.7rem; border-radius: 999px; background: #edf0ff; color: #4b5fc5; font-size: 0.72rem; font-weight: 750; white-space: nowrap; }
+.cl-review-workspace { display: grid; grid-template-columns: minmax(270px, 0.72fr) minmax(0, 1.7fr); align-items: start; gap: 1rem; }
+.cl-review-queue { position: sticky; top: 84px; overflow: hidden; padding: 0; }
+.cl-review-queue-heading { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1rem 0.8rem; border-bottom: 1px solid #edf0f5; }
+.cl-review-queue-heading .cl-eyebrow { margin: 0 0 0.2rem; font-size: 0.62rem; }
+.cl-review-queue-heading h3 { margin: 0; color: #2f4059; font-size: 0.9rem; }
+.cl-review-queue-heading > span { min-width: 26px; padding: 0.25rem; border-radius: 999px; background: #f0f3fa; color: #596a83; font-size: 0.68rem; text-align: center; }
+.cl-review-queue-list { display: grid; padding: 0.4rem; }
+.cl-review-queue-item { width: 100%; display: flex; align-items: center; gap: 0.65rem; padding: 0.75rem; border: 1px solid transparent; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.cl-review-queue-item:hover { background: #f7f8fd; }
+.cl-review-queue-item.is-selected { border-color: #dce3ff; background: #f0f3ff; }
+.cl-review-avatar { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 13px; background: #e8edff; color: #5368cc; font-size: 0.82rem; font-weight: 800; }
+.cl-review-queue-copy { min-width: 0; flex: 1; display: grid; gap: 0.18rem; }
+.cl-review-queue-copy strong { overflow: hidden; color: #34445e; font-size: 0.73rem; text-overflow: ellipsis; white-space: nowrap; }
+.cl-review-queue-copy > span { overflow: hidden; color: #6b7a91; font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
+.cl-review-queue-copy small { color: #7180d1; font-size: 0.64rem; }
+.cl-review-chevron { color: #8794a8; font-size: 1.25rem; }
+.cl-review-detail { display: grid; gap: 1rem; padding: clamp(1rem, 2vw, 1.5rem); }
+.cl-review-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding-bottom: 0.9rem; border-bottom: 1px solid #e9edf3; }
+.cl-review-detail-heading .cl-eyebrow { margin: 0 0 0.2rem; }
+.cl-review-detail-heading h3 { margin: 0; color: #263750; font-size: 1.15rem; }
+.cl-review-detail-heading p:last-child { margin: 0.3rem 0 0; color: #718096; font-size: 0.75rem; }
+.cl-review-urgency { padding: 0.35rem 0.65rem; border-radius: 999px; background: #e7f5ed; color: #28734f; font-size: 0.68rem; font-weight: 750; text-transform: capitalize; white-space: nowrap; }
+.cl-review-urgency.urgency-urgent { background: #fff3d9; color: #8a6208; }
+.cl-review-urgency.urgency-emergency { background: #ffe8e8; color: #a03f47; }
+.cl-ai-report { display: grid; gap: 0.7rem; padding: 1rem; border: 1px solid #dfe6f1; border-radius: 14px; background: linear-gradient(135deg, #f8faff, #f5fbf8); }
+.cl-ai-report-heading { display: flex; align-items: center; gap: 0.65rem; }
+.cl-ai-report-heading > span:first-child { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 11px; background: #e9edff; color: #5369d7; }
+.cl-ai-report-heading > div { flex: 1; }
+.cl-ai-report-heading .cl-eyebrow { margin: 0 0 0.1rem; font-size: 0.6rem; }
+.cl-ai-report-heading h4 { margin: 0; color: #354660; font-size: 0.84rem; }
+.cl-ai-report > p { margin: 0; color: #4f5f75; font-size: 0.78rem; line-height: 1.6; }
+.cl-ai-urgency-reason { padding: 0.65rem 0.75rem; border-left: 3px solid #e1ad43; border-radius: 0 8px 8px 0; background: #fffaf0; }
+.cl-ai-recommendations { padding-top: 0.7rem; border-top: 1px solid #e3e9f1; }
+.cl-ai-recommendations h5 { margin: 0 0 0.45rem; color: #44546b; font-size: 0.75rem; }
+.cl-ai-recommendations ul { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.1rem; color: #596981; font-size: 0.74rem; line-height: 1.5; }
+.cl-ai-report > small { color: #8894a5; font-size: 0.62rem; }
+.cl-clinical-review { display: grid; gap: 0.75rem; }
+.cl-clinical-review > div:first-child h4 { margin: 0; color: #33445e; font-size: 0.9rem; }
+.cl-clinical-review > div:first-child p:last-child { margin: 0.2rem 0 0; color: #738096; font-size: 0.7rem; }
+.cl-clinical-review .cl-eyebrow { margin: 0 0 0.18rem; font-size: 0.62rem; }
+.cl-clinical-review > label { display: grid; gap: 0.4rem; color: #4e5e75; font-size: 0.72rem; font-weight: 700; }
+.cl-clinical-review textarea { min-height: 130px; padding: 0.8rem; border: 1px solid #d5deea; border-radius: 11px; background: #fff; color: #34445e; font: inherit; font-size: 0.77rem; line-height: 1.5; resize: vertical; }
+.cl-review-save-row { display: flex; align-items: end; justify-content: space-between; gap: 0.8rem; }
+.cl-review-save-row > label { display: grid; gap: 0.35rem; color: #4e5e75; font-size: 0.7rem; font-weight: 700; }
+.cl-review-save-row select { min-width: 170px; min-height: 42px; padding: 0.5rem 0.7rem; border: 1px solid #d5deea; border-radius: 10px; background: #fff; color: #34445e; }
+.cl-review-save-row .cl-button { min-height: 42px; }
+.cl-reviews-empty, .cl-review-prompt { display: grid; justify-items: center; gap: 0.45rem; padding: 2rem; text-align: center; }
+.cl-reviews-empty > span, .cl-review-prompt > span { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: #edf0ff; color: #596ed5; font-size: 1.2rem; }
+.cl-reviews-empty h3, .cl-review-prompt h3 { margin: 0.3rem 0 0; color: #34445e; font-size: 0.95rem; }
+.cl-reviews-empty p, .cl-review-prompt p { max-width: 360px; margin: 0; color: #748197; font-size: 0.74rem; line-height: 1.5; }
+
+@media (max-width: 760px) {
+  .assessment-history-item { grid-template-columns: minmax(0, 1fr); }
+  .assessment-history-item-actions { justify-content: flex-start; }
+  .assessment-history-item-meta { justify-content: flex-start; }
+  .assessment-sharing-controls { grid-template-columns: minmax(0, 1fr); }
+  .assessment-share-state { min-height: 24px; }
+  .assessment-share-button { justify-self: start; }
+  .cl-review-workspace { grid-template-columns: minmax(0, 1fr); }
+  .cl-review-queue { position: static; }
+  .cl-review-queue-list { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .cl-review-save-row { align-items: stretch; flex-direction: column; }
+  .cl-review-save-row select, .cl-review-save-row .cl-button { width: 100%; }
+  .cl-review-detail-heading { align-items: flex-start; flex-direction: column; }
+}
+
 /* Shared notification bell and chat workspace */
 .notification-bell-wrap {
   position: relative;
