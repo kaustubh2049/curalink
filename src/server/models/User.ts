@@ -20,6 +20,7 @@ export interface IUser {
   name: string;
   image?: string;
   googleSubject: string;
+  supabaseAuthUserId?: string;
 
   role: UserRole;
   onboardingStatus: OnboardingStatus;
@@ -60,6 +61,11 @@ const UserSchema = new Schema<IUser>(
       trim: true,
     },
 
+    supabaseAuthUserId: {
+      type: String,
+      trim: true,
+    },
+
     role: {
       type: String,
       enum: ["unassigned", "patient", "clinician", "credential_verifier"],
@@ -94,6 +100,7 @@ const UserSchema = new Schema<IUser>(
 // Database uniqueness constraints
 UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ googleSubject: 1 }, { unique: true });
+UserSchema.index({ supabaseAuthUserId: 1 }, { unique: true, sparse: true });
 
 const User: Model<IUser> =
   mongoose.models.User || mongoose.model<IUser>("User", UserSchema);

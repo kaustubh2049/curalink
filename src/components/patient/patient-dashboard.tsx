@@ -1,7 +1,12 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { AiProcessingConsentPanel } from "@/components/assessments/ai-processing-consent-panel";
 import type { CurrentUser, PatientProfile } from "@/lib/api";
+import { getAssessmentHistory } from "@/lib/api";
+import type { AssessmentHistoryItem } from "@/lib/api";
 
 const quickActions = [
   {
@@ -53,6 +58,8 @@ export function PatientDashboard({
   consentError: string;
   onConsentChange: (accepted: boolean) => void;
 }) {
+  const [recentAssessments, setRecentAssessments] = useState<AssessmentHistoryItem[]>([]);
+  useEffect(() => { let active = true; void getAssessmentHistory().then((data) => { if (active) setRecentAssessments(data.slice(0, 3)); }).catch(() => undefined); return () => { active = false; }; }, []);
   const allergySummary = profile.medicalContext.allergies.length
     ? profile.medicalContext.allergies.join(", ")
     : "Not provided";
@@ -185,7 +192,7 @@ export function PatientDashboard({
             <h2>Recent Assessments</h2>
             <Link href="/patient/diagnosis-history">Diagnosis history</Link>
           </div>
-          <div className="dashboard-empty-state">
+          {recentAssessments.length ? <div className="dashboard-recent-assessments">{recentAssessments.map((assessment) => <Link className="assessment-history-item" key={assessment.assessmentId} href={`/assessments/${encodeURIComponent(assessment.assessmentId)}`}><strong>{assessment.primarySymptom}</strong><span>{new Date(assessment.createdAt).toLocaleDateString()} · {assessment.status}</span></Link>)}</div> : <div className="dashboard-empty-state">
             <span className="quick-action-icon quick-action-icon-lavender" aria-hidden="true">
               ◷
             </span>
@@ -199,7 +206,7 @@ export function PatientDashboard({
             >
               View assessment history
             </Link>
-          </div>
+          </div>}
         </article>
 
         <div className="dashboard-side-stack">

@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { MessagingPanel } from "@/components/messaging/messaging-panel";
+import { useCurrentUser } from "@/app/providers";
+import { updateAiProcessingConsent, getErrorMessage } from "@/lib/api";
+import { AiProcessingConsentPanel } from "@/components/assessments/ai-processing-consent-panel";
+
+type Availability = { weekday: number; startTime: string; endTime: string; timezone: string; slotDurationMinutes: number };
+type AvailableStart = { startAt: string; endAt: string; timezone: string; durationMinutes: number };
+type Doctor = { id: string; displayName: string; qualification?: string; specialty: string; clinicName?: string; clinicAddress?: string; contactPhone?: string; experienceYears?: number; bio?: string; feeMinor?: number; currency: string; consultationTypes: ("online" | "offline")[]; weeklyAvailability: Availability[] };
+type AppointmentItem = { id: string; patientId: string; clinicianId: string; otherPartyName: string; type: "online" | "offline"; startAt: string; endAt: string; timezone: string; reason: string; status: string; rejectionReason?: string; proposedStartAt?: string; proposedEndAt?: string; meetUrl?: string; clinicAddress?: string };
+type Notice = { id: string; kind: string; title: string; detail: string; href: string; read: boolean; createdAt: string };
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers }, cache: "no-store" });
+  const body = await res.json() as { success?: boolean; data?: T; message?: string };
+  if (!res.ok || !body.success) throw new Error(body.message ?? "The request could not be completed.");
+  return body.data as T;
+}
+export function ClinicianDirectory() {
+  const [doctors, setDoctors] = useState<Doctor[]>([]); const [query, setQuery] = useState(""); const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(""); const [date, setDate] = useState(""); const [startAt, setStartAt] = useState(""); const [available, setAvailable] = useState<AvailableStart[]>([]); const [slotLoading, setSlotLoading] = useState(false); const [reason, setReason] = useState(""); const [type, setType] = useState<"online" | "offline">("online"); const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
+  const load = useCallback(async () => { setLoading(true); setError(""); try { setDoctors(await api<Doctor[]>(`/api/v1/clinicians?q=${encodeURIComponent(search)}`)); } catch (e) { setError(e instanceof Error ? e.message : "Could not load clinicians."); } finally { setLoading(false); } }, [search]);
+  useEffect(() => { void load(); }, [load]);
+  const doctor = doctors.find((d) => d.id === selected);
+  const chosenSlot = available.find((slot) => slot.startAt === startAt);
+  const minDate = new Date().toLocaleDateString("en-CA");
+  useEffect(() => {
+    if (!doctor || !date) { setAvailable([]); setStartAt(""); return; }
+    let active = true;
+    setSlotLoading(true); setAvailable([]); setStartAt(""); setError("");
+    void api<AvailableStart[]>(`/api/v1/clinicians/${doctor.id}/availability?date=${encodeURIComponent(date)}`)
+      .then((slots) => { if (active) setAvailable(slots); })
+      .catch((e) => { if (active) setError(e instanceof Error ? e.message : "Could not load appointment times."); })
+      .finally(() => { if (active) setSlotLoading(false); });
+    return () => { active = false; };
+  }, [doctor, date]);
+  async function book(event: React.FormEvent) {
+    event.preventDefault();
+    if (!doctor || !chosenSlot) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ appointmentId: string; status: string }>("/api/v1/appointments", { method: "POST", body: JSON.stringify({ clinicianId: doctor.id, type, startAt: chosenSlot.startAt, endAt: chosenSlot.endAt, timezone: chosenSlot.timezone, reason }) });
+      setAvailable((slots) => slots.filter((slot) => slot.startAt !== chosenSlot.startAt));
+      setNotice(`Request sent (${result.status}). Find it in Appointments while the clinician reviews it.`);
+      setReason(""); setStartAt("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Appointment request failed."); }
+    finally { setBusy(false); }
+  }
+  return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><p className="stitch-kicker">Approved clinicians</p><h2>Find a clinician</h2><p className="stitch-body">Choose a published date and one of the times the clinician has available.</p></div></section>
+    <form className="portal-search" onSubmit={(e) => { e.preventDefault(); setSearch(query); }}><label>Search by name, specialty, or clinic<input value={query} onChange={(e) => setQuery(e.target.value)} /></label><button className="stitch-button stitch-button-primary">Search</button></form>
+    {error ? <p role="alert" className="portal-error">{error}</p> : null}{notice ? <div className="portal-success" role="status"><p>{notice}</p><Link href="/patient/appointments">View my appointments</Link></div> : null}{loading ? <p role="status">Loading approved clinicians…</p> : !doctors.length ? <section className="stitch-card"><h3>No approved clinicians are listed yet</h3><p className="stitch-body">Try another search later.</p></section> : <div className="portal-card-grid">{doctors.map((d) => <article className="stitch-card doctor-card" key={d.id}><div className="doctor-card-heading"><div><p className="stitch-kicker">Verified clinician</p><h3>{d.displayName}</h3><p className="doctor-specialty">{d.qualification ? `${d.qualification} · ` : ""}{d.specialty}</p></div><span className="doctor-badge">Approved</span></div><div className="doctor-details"><p><strong>{d.clinicName ?? "Clinic details not provided"}</strong>{d.clinicAddress ? ` · ${d.clinicAddress}` : ""}</p><p>{d.contactPhone ? `Contact: ${d.contactPhone} · ` : ""}{d.experienceYears ?? "Experience not listed"} years · {d.feeMinor === undefined ? "Fee not listed" : `${d.currency} ${(d.feeMinor / 100).toFixed(2)}`}</p>{d.bio ? <p>{d.bio}</p> : null}</div><details><summary>Published weekly availability</summary>{d.weeklyAvailability.length ? d.weeklyAvailability.map((s) => <p key={`${s.weekday}-${s.startTime}`}>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][s.weekday]} · {s.startTime}–{s.endTime} · {s.timezone} · {s.slotDurationMinutes} min</p>) : <p>This clinician has not published appointment times yet.</p>}</details><button className="stitch-button stitch-button-outline" disabled={!d.weeklyAvailability.length} onClick={() => { setSelected(selected === d.id ? "" : d.id); setDate(""); setStartAt(""); setType(d.consultationTypes[0] ?? "offline"); setError(""); }} type="button">{!d.weeklyAvailability.length ? "No appointment times published" : selected === d.id ? "Close booking" : "Choose an appointment time"}</button>
+      {selected === d.id ? <form className="portal-form booking-form" onSubmit={(e) => void book(e)}><label>Consultation type<select value={type} onChange={(e) => setType(e.target.value as "online" | "offline")}>{d.consultationTypes.map((option) => <option key={option} value={option}>{option === "online" ? "Online consultation" : "At the clinic"}</option>)}</select></label><label>Date<input type="date" min={minDate} required value={date} onChange={(e) => setDate(e.target.value)} /></label><label>Available start time{slotLoading ? <span role="status">Checking appointment times…</span> : <select required value={startAt} onChange={(e) => setStartAt(e.target.value)} disabled={!date || available.length === 0}><option value="">{!date ? "Choose a date first" : available.length ? "Select a time" : "No times available"}</option>{available.map((slot) => <option key={slot.startAt} value={slot.startAt}>{new Date(slot.startAt).toLocaleTimeString([], { timeZone: slot.timezone, hour: "numeric", minute: "2-digit" })} ({slot.timezone}, {slot.durationMinutes} min)</option>)}</select>}</label>{date && !slotLoading && !available.length ? <p className="stitch-caption">No open appointment times on this date. Try another day or clinician.</p> : null}<p className="stitch-caption">Times are shown in the clinician’s time zone. A request stays pending until the clinician accepts it.</p><label>Reason for consultation<textarea required maxLength={2000} minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></label><button className="stitch-button stitch-button-primary" disabled={busy || !chosenSlot}>{busy ? "Sending request…" : "Request this time"}</button></form> : null}</article>)}</div>}
+  </div>;
+}
+
+export function PatientAppointments() {
+  const [items, setItems] = useState<AppointmentItem[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [shares, setShares] = useState<Record<string, { profile: boolean; records: boolean }>>({});
+  const refresh = useCallback(async () => { setLoading(true); try { setItems(await api<AppointmentItem[]>("/api/v1/appointments")); const s = await api<{ clinicianId: string; profileShared: boolean; recordsShared: boolean }[]>("/api/v1/patient/shares"); setShares(Object.fromEntries(s.map((x) => [x.clinicianId, { profile: x.profileShared, records: x.recordsShared }]))); } catch (e) { setError(e instanceof Error ? e.message : "Could not load appointments."); } finally { setLoading(false); } }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  async function action(id: string, action: string) { setError(""); try { await api(`/api/v1/appointments/${id}`, { method: "PATCH", body: JSON.stringify({ action }) }); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Appointment update failed."); } }
+  async function setShare(clinicianId: string, kind: "profile" | "records", checked: boolean) { setError(""); try { await api("/api/v1/patient/shares", { method: "POST", body: JSON.stringify({ clinicianId, [kind === "profile" ? "shareProfile" : "shareRecords"]: checked }) }); setShares((p) => ({ ...p, [clinicianId]: { profile: p[clinicianId]?.profile ?? false, records: p[clinicianId]?.records ?? false, [kind]: checked } })); } catch (e) { setError(e instanceof Error ? e.message : "Sharing preference could not be saved."); } }
+  return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><p className="stitch-kicker">Your care schedule</p><h2>Appointments</h2><p className="stitch-body">Requests remain pending until a clinician accepts.</p></div><Link className="stitch-button stitch-button-primary" href="/patient/find-doctors">Find a clinician</Link></section>
+    {error ? <p role="alert" className="portal-error">{error}</p> : null}{loading ? <p role="status">Loading appointments…</p> : items.length === 0 ? <section className="stitch-card"><h3>No appointments yet</h3><p>Browse approved clinicians to request an online or clinic consultation.</p></section> : items.map((a) => <article className="stitch-card appointment-card" key={a.id}><div><h3>{a.otherPartyName}</h3><p>{new Date(a.startAt).toLocaleString([], { timeZone: a.timezone })} ({a.timezone}) · {a.type}</p><p>Status: <strong className={`appointment-status status-${a.status}`}>{a.status.replaceAll("_", " ")}</strong></p><p>{a.reason}</p>{a.status === "rejected" && a.rejectionReason ? <p>{a.rejectionReason}</p> : null}{a.meetUrl ? <p><a href={a.meetUrl} rel="noreferrer" target="_blank">Join Google Meet</a></p> : null}{a.type === "offline" && a.clinicAddress ? <p>Clinic: {a.clinicAddress}</p> : null}{a.status === "reschedule_requested" && a.proposedStartAt ? <p>Proposed: {new Date(a.proposedStartAt).toLocaleString([], { timeZone: a.timezone })} <button type="button" onClick={() => void action(a.id, "accept_reschedule")}>Accept new time</button></p> : null}</div>{["pending", "accepted", "reschedule_requested"].includes(a.status) ? <button className="stitch-button stitch-button-outline" onClick={() => void action(a.id, "cancel")} type="button">Cancel</button> : null}{["accepted", "completed"].includes(a.status) ? <div className="appointment-sharing"><Link className="stitch-button stitch-button-outline" href={`/patient/messages?appointmentId=${a.id}`}>Message clinician</Link><label><input type="checkbox" checked={Boolean(shares[a.clinicianId]?.profile)} onChange={(e) => void setShare(a.clinicianId, "profile", e.target.checked)} /> Share my profile details</label><label><input type="checkbox" checked={Boolean(shares[a.clinicianId]?.records)} onChange={(e) => void setShare(a.clinicianId, "records", e.target.checked)} /> Share uploaded medical records</label></div> : null}</article>)}
+  </div>;
+}
+
+type PatientRecordItem = { id: string; displayName: string; fileName: string; contentType: string; sizeBytes: number; createdAt: string; downloadUrl: string };
+export function PatientMedicalRecords() {
+  const [items, setItems] = useState<PatientRecordItem[]>([]); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [file, setFile] = useState<File | null>(null); const [name, setName] = useState("");
+  const refresh = useCallback(async () => { try { setItems(await api<PatientRecordItem[]>("/api/v1/patient/records")); } catch (e) { setError(e instanceof Error ? e.message : "Medical records could not load."); } finally { setLoading(false); } }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  async function upload(event: FormEvent) { event.preventDefault(); if (!file || busy) return; setBusy(true); setError(""); setNotice(""); const body = new FormData(); body.set("file", file); body.set("displayName", name.trim()); try { const response = await fetch("/api/v1/patient/records", { method: "POST", body, cache: "no-store" }); const result = await response.json() as { success?: boolean; message?: string }; if (!response.ok || !result.success) throw new Error(result.message ?? "The record could not be saved."); setName(""); setFile(null); setNotice("Record uploaded to this CuraLink server’s local storage."); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "The record could not be uploaded."); } finally { setBusy(false); } }
+  async function remove(id: string) { setError(""); try { await api(`/api/v1/records/${id}`, { method: "DELETE" }); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "The record could not be deleted."); } }
+  return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><p className="stitch-kicker">Private health files</p><h2>Medical records</h2><p className="stitch-body">Uploads are stored on the machine running CuraLink. They are private unless you explicitly share them with a connected clinician.</p></div></section>{error ? <p role="alert" className="portal-error">{error}</p> : null}{notice ? <p role="status" className="portal-success">{notice}</p> : null}<form className="stitch-card portal-form record-upload-form" onSubmit={(e) => void upload(e)}><h3>Add a medical document</h3><p>PDF, JPEG, or PNG · up to 15 MB</p><label>Record name<input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="For example, Blood test — June 2026" /></label><label>Choose file<input type="file" required accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label><button className="stitch-button stitch-button-primary" disabled={busy || !file}>{busy ? "Uploading…" : "Upload record"}</button></form><section className="stitch-card record-list"><h3>Your documents</h3>{loading ? <p role="status">Loading records…</p> : items.length ? items.map((record) => <article className="record-row" key={record.id}><div><strong>{record.displayName}</strong><p>{record.fileName} · {(record.sizeBytes / 1024 / 1024).toFixed(2)} MB · {new Date(record.createdAt).toLocaleDateString()}</p></div><a className="stitch-button stitch-button-outline" href={record.downloadUrl}>Download</a><button className="stitch-button stitch-button-outline" type="button" onClick={() => void remove(record.id)}>Delete</button></article>) : <p>No medical records uploaded yet.</p>}</section></div>;
+}
+
+export function PatientMessages() { return <MessagingPanel heading="Messages with clinicians" />; }
+
+export function PatientNotifications() {
+  const [items, setItems] = useState<Notice[]>([]); const [count, setCount] = useState(0); const [error, setError] = useState(""); const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async () => { try { const data = await api<{ items: Notice[]; unreadCount: number }>("/api/v1/notifications"); setItems(data.items); setCount(data.unreadCount); setError(""); } catch (e) { setError(e instanceof Error ? e.message : "Could not load notifications."); } finally { setLoading(false); } }, []);
+  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 60_000); return () => window.clearInterval(timer); }, [refresh]);
+  async function mark(id?: string) { try { await api("/api/v1/notifications", { method: "PATCH", body: JSON.stringify(id ? { id } : { all: true }) }); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Could not update notifications."); } }
+  return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><h2>Notifications</h2><p className="stitch-body">{count} unread</p></div><button className="stitch-button stitch-button-outline" onClick={() => void mark()} type="button">Mark all read</button></section>{error ? <p role="alert">{error}</p> : null}{loading ? <p role="status">Loading notifications…</p> : items.length ? items.map((n) => <article className="stitch-card notification-item" key={n.id}><div><h3>{n.title}</h3><p>{n.detail}</p><time>{new Date(n.createdAt).toLocaleString()}</time></div>{!n.read ? <button onClick={() => void mark(n.id)} type="button">Mark read</button> : null}<Link href={n.href}>Open</Link></article>) : <section className="stitch-card"><h3>You’re all caught up</h3></section>}</div>;
+}
+
+export function PatientSupport() {
+  const [items, setItems] = useState<{ id: string; subject: string; message: string; status: string; response?: string; createdAt: string }[]>([]);
+  const [subject, setSubject] = useState(""); const [message, setMessage] = useState(""); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false);
+  const refresh = useCallback(async () => { setLoading(true); try { setItems(await api("/api/v1/support")); } catch (e) { setError(e instanceof Error ? e.message : "Support requests could not load."); } finally { setLoading(false); } }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  async function submit(event: FormEvent) { event.preventDefault(); setSaving(true); setError(""); try { await api("/api/v1/support", { method: "POST", body: JSON.stringify({ subject, message }) }); setSubject(""); setMessage(""); setNotice("Your support request was sent."); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Support request could not be sent."); } finally { setSaving(false); } }
+  return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><h2>Support</h2><p className="stitch-body">Send a request to the CuraLink reviewer team and check for a response.</p></div></section>{error ? <p role="alert" className="portal-error">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}<form className="stitch-card portal-form" onSubmit={(e) => void submit(e)}><label>Subject<input minLength={3} maxLength={160} required value={subject} onChange={(e) => setSubject(e.target.value)} /></label><label>How can we help?<textarea minLength={5} maxLength={4000} required value={message} onChange={(e) => setMessage(e.target.value)} /></label><button className="stitch-button stitch-button-primary" disabled={saving}>{saving ? "Sending…" : "Submit request"}</button></form><section className="stitch-card"><h3>Your requests</h3>{loading ? <p role="status">Loading requests…</p> : items.length ? items.map((r) => <article key={r.id}><strong>{r.subject}</strong><p>{r.message}</p><p>Status: {r.status}</p>{r.response ? <p>Response: {r.response}</p> : null}</article>) : <p>No support requests yet.</p>}</section></div>;
+}
+
+export function PatientSettings() {
+  const { currentUser, updateCurrentUser, refreshCurrentUser } = useCurrentUser();
+  const [pending, setPending] = useState(false); const [error, setError] = useState("");
+  if (!currentUser || currentUser.role !== "patient" || currentUser.profile?.type !== "patient") return <p role="status">Loading patient settings…</p>;
+  async function consent(accepted: boolean) {
+    setPending(true); setError("");
+    try { const state = await updateAiProcessingConsent(accepted); updateCurrentUser((user) => ({ ...user, aiProcessingConsent: state })); await refreshCurrentUser(); }
+    catch (e) { setError(getErrorMessage(e)); }
+    finally { setPending(false); }
+  }
+  return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><h2>Settings</h2><p className="stitch-body">Manage your CuraLink profile and privacy choices.</p></div></section><section className="stitch-card"><h3>Patient profile</h3><p>Language: {currentUser.profile.locale ?? "Not set"} · Region: {currentUser.profile.region ?? "Not set"}</p><Link className="stitch-button stitch-button-outline" href="/patient/profile">Edit profile and medical context</Link></section><AiProcessingConsentPanel consent={currentUser.aiProcessingConsent} pending={pending} error={error} onChange={(value) => void consent(value)} /></div>;
+}

@@ -21,11 +21,13 @@ import {
 } from "@/lib/assessment-session";
 import { AssessmentStatusPage } from "@/components/assessments/assessment-status-page";
 import { SymptomAssessmentForm } from "@/components/assessments/symptom-assessment-form";
+import { AiProcessingConsentPanel } from "@/components/assessments/ai-processing-consent-panel";
 import { PatientAppShell } from "@/components/patient/patient-app-shell";
 import type { PatientNavigationPage } from "@/components/patient/patient-app-shell";
 import { PatientAssessmentHistory } from "@/components/patient/patient-assessment-history";
 import { PatientDashboard } from "@/components/patient/patient-dashboard";
 import { ClinicianWorkspace } from "@/components/clinician/clinician-workspace";
+import { VerificationWorkspace } from "@/components/admin/verification-workspace";
 import {
   getPatientFeatureTitle,
   PatientFeaturePage,
@@ -490,10 +492,15 @@ function RegistrationLayout({
 
 interface ClinicianRegistrationForm {
   displayName: string;
+  qualification: string;
   specialty: string;
   licenseType: string;
   licenseNumber: string;
   licenseJurisdiction: string;
+  experienceYears: string;
+  clinicName: string;
+  clinicAddress: string;
+  contactPhone: string;
 }
 
 function ClinicianRegistrationFields({
@@ -505,7 +512,7 @@ function ClinicianRegistrationFields({
 }) {
   return (
     <>
-      <Field label="Display name">
+      <Field label="Full legal name">
         <input
           autoComplete="name"
           maxLength={100}
@@ -515,6 +522,9 @@ function ClinicianRegistrationFields({
           required
           value={value.displayName}
         />
+      </Field>
+      <Field label="Medical qualification">
+        <input maxLength={200} minLength={2} name="qualification" onChange={(event) => onChange("qualification", event.target.value)} required value={value.qualification} />
       </Field>
       <Field label="Specialty">
         <input
@@ -552,6 +562,10 @@ function ClinicianRegistrationFields({
           value={value.licenseJurisdiction}
         />
       </Field>
+      <Field label="Years of experience"><input max="80" min="0" name="experienceYears" onChange={(event) => onChange("experienceYears", event.target.value)} type="number" value={value.experienceYears} /></Field>
+      <Field label="Clinic or hospital"><input maxLength={200} name="clinicName" onChange={(event) => onChange("clinicName", event.target.value)} value={value.clinicName} /></Field>
+      <Field label="Clinic address"><input maxLength={500} name="clinicAddress" onChange={(event) => onChange("clinicAddress", event.target.value)} value={value.clinicAddress} /></Field>
+      <Field label="Contact phone"><input autoComplete="tel" maxLength={40} name="contactPhone" onChange={(event) => onChange("contactPhone", event.target.value)} value={value.contactPhone} /></Field>
     </>
   );
 }
@@ -676,10 +690,18 @@ function PatientProfileEditor({
   profile,
   onCancel,
   onSave,
+  consent,
+  consentPending,
+  consentError,
+  onConsentChange,
 }: {
   profile: PatientProfile;
   onCancel: () => void;
   onSave: (update: PatientProfileUpdate) => Promise<void>;
+  consent: CurrentUser["aiProcessingConsent"];
+  consentPending: boolean;
+  consentError: string;
+  onConsentChange: (accepted: boolean) => void;
 }) {
   const initialContext = useMemo(() => medicalContext(profile), [profile]);
   const initialLocale = profile.locale ?? "";
@@ -762,7 +784,8 @@ function PatientProfileEditor({
   }
 
   return (
-    <section className="content-narrow">
+    <div className="patient-profile-settings content-narrow">
+    <section>
       <button className="text-button back-link" type="button" onClick={onCancel}>
         ← Back to dashboard
       </button>
@@ -836,6 +859,13 @@ function PatientProfileEditor({
         </div>
       </form>
     </section>
+    <section className="patient-privacy-settings">
+      <p className="eyebrow">Privacy and preferences</p>
+      <h2>AI assessment consent</h2>
+      <p className="lead">Choose whether CuraLink may process your symptom assessments with its AI service.</p>
+      <AiProcessingConsentPanel consent={consent} pending={consentPending} error={consentError} onChange={onConsentChange} />
+    </section>
+    </div>
   );
 }
 
@@ -1288,6 +1318,7 @@ function MissingProfile({ role }: { role: ProductRole }) {
 
 type CuraLinkAppView =
   | "dashboard"
+  | "reviewer"
   | "clinician-section"
   | "assessment-form"
   | "assessment-result"
@@ -1333,10 +1364,15 @@ export default function CuraLinkApp({
   const [clinicianRegistration, setClinicianRegistration] =
     useState<ClinicianRegistrationForm>({
       displayName: "",
+      qualification: "",
       specialty: "",
       licenseType: "",
       licenseNumber: "",
       licenseJurisdiction: "",
+      experienceYears: "",
+      clinicName: "",
+      clinicAddress: "",
+      contactPhone: "",
     });
   const [editing, setEditing] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
@@ -1403,10 +1439,15 @@ export default function CuraLinkApp({
     setRegistrationError("");
     setClinicianRegistration({
       displayName: "",
+      qualification: "",
       specialty: "",
       licenseType: "",
       licenseNumber: "",
       licenseJurisdiction: "",
+      experienceYears: "",
+      clinicName: "",
+      clinicAddress: "",
+      contactPhone: "",
     });
   }
 
@@ -1429,12 +1470,17 @@ export default function CuraLinkApp({
     event.preventDefault();
     const cleanFields: ClinicianRegistrationForm = {
       displayName: clinicianRegistration.displayName.trim(),
+      qualification: clinicianRegistration.qualification.trim(),
       specialty: clinicianRegistration.specialty.trim(),
       licenseType: clinicianRegistration.licenseType.trim(),
       licenseNumber: clinicianRegistration.licenseNumber.trim(),
       licenseJurisdiction: clinicianRegistration.licenseJurisdiction.trim(),
+      experienceYears: clinicianRegistration.experienceYears.trim(),
+      clinicName: clinicianRegistration.clinicName.trim(),
+      clinicAddress: clinicianRegistration.clinicAddress.trim(),
+      contactPhone: clinicianRegistration.contactPhone.trim(),
     };
-    const missingField = Object.values(cleanFields).some((value) => !value);
+    const missingField = [cleanFields.displayName, cleanFields.qualification, cleanFields.specialty, cleanFields.licenseType, cleanFields.licenseNumber, cleanFields.licenseJurisdiction].some((value) => !value);
     if (missingField) {
       setRegistrationError("Complete all required clinician registration fields.");
       return;
@@ -1452,7 +1498,8 @@ export default function CuraLinkApp({
     setRegistering(true);
     setRegistrationError("");
     try {
-      await registerClinician(cleanFields);
+      const { experienceYears, ...details } = cleanFields;
+      await registerClinician({ ...details, ...(experienceYears ? { experienceYears: Number(experienceYears) } : {}) });
       await refreshCurrentUser();
       setSelectedRole(null);
     } catch (error) {
@@ -1743,6 +1790,10 @@ export default function CuraLinkApp({
             }
           }}
           onSave={savePatientProfile}
+          consent={currentUser.aiProcessingConsent}
+          consentPending={consentPending}
+          consentError={consentError}
+          onConsentChange={(accepted) => void saveAiProcessingConsent(accepted)}
         />,
       );
     }
@@ -1768,6 +1819,10 @@ export default function CuraLinkApp({
     );
   }
 
+  if (currentUser.role === "credential_verifier") {
+    return <VerificationWorkspace onSignOut={frameProps.onSignOut} signingOut={signingOut} />;
+  }
+
   if (currentUser.role === "clinician") {
     if (!currentUser.profile || currentUser.profile.type !== "clinician") {
       return (
@@ -1775,6 +1830,14 @@ export default function CuraLinkApp({
           <MissingProfile role="clinician" />
         </AppFrame>
       );
+    }
+
+    if (view === "profile" && currentUser.profile.verificationStatus === "approved") {
+      return <ClinicianWorkspace user={currentUser} activeSection="settings" onSignOut={frameProps.onSignOut} signingOut={signingOut} />;
+    }
+
+    if (currentUser.profile.verificationStatus !== "approved" && (view === "clinician-section" || view === "dashboard")) {
+      return <AppFrame {...frameProps}><section className="content-narrow"><p className="eyebrow">Clinician application</p><h1>Verification {currentUser.profile.verificationStatus}</h1><p className="lead">Clinician tools remain unavailable until a reviewer approves your registration. You can update professional details from your profile.</p><Link className="button button-primary" href="/clinician/profile">Review your profile</Link>{currentUser.profile.verificationStatus === "rejected" ? <p>Contact CuraLink support if you need to correct a rejected application.</p> : null}</section></AppFrame>;
     }
 
     if (view === "clinician-section") {

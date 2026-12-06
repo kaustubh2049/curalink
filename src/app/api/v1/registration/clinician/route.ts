@@ -5,22 +5,14 @@ import ClinicianProfile from "@/server/models/ClinicianProfile";
 import { requireUser } from "@/server/auth/guards";
 import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 import { readValidatedJson } from "@/server/validation/request";
-import { z } from "zod";
-
-const clinicianRegistrationSchema = z.object({
-  displayName: z.string().trim().min(1),
-  specialty: z.string().trim().min(1),
-  licenseType: z.string().trim().min(1),
-  licenseNumber: z.string().trim().min(1),
-  licenseJurisdiction: z.string().trim().min(1),
-});
+import { clinicianApplicationSchema } from "@/server/portal/validation";
 
 export async function POST(request: Request) {
   const correlationId = getCorrelationId(request);
   try {
     const input = await readValidatedJson(
       request,
-      clinicianRegistrationSchema,
+      clinicianApplicationSchema,
     );
     const user = await requireUser();
     if (user.status !== "active") {
@@ -64,10 +56,15 @@ export async function POST(request: Request) {
       userId: user._id,
       completionStatus: "complete",
       displayName: input.displayName,
+      qualification: input.qualification,
       specialty: input.specialty,
       licenseType: input.licenseType,
       licenseNumber: input.licenseNumber,
       licenseJurisdiction: input.licenseJurisdiction,
+      experienceYears: input.experienceYears,
+      clinicName: input.clinicName,
+      clinicAddress: input.clinicAddress,
+      contactPhone: input.contactPhone,
       verificationStatus: "pending",
       currency: "INR",
     });

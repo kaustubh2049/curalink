@@ -4,6 +4,15 @@ import User from "../models/User";
 import PatientProfile from "../models/PatientProfile";
 import ClinicianProfile from "../models/ClinicianProfile";
 import Assessment from "../models/Assessment";
+import Appointment from "../models/Appointment";
+import AppointmentSlot from "../models/AppointmentSlot";
+import AssessmentShare from "../models/AssessmentShare";
+import AssessmentReview from "../models/AssessmentReview";
+import Notification from "../models/Notification";
+import CalendarConnection from "../models/CalendarConnection";
+import PatientDataShare from "../models/PatientDataShare";
+import SupportRequest from "../models/SupportRequest";
+import PatientRecord from "../models/PatientRecord";
 /**
  * Creates indexes declared in our Mongoose schemas.
  *
@@ -22,6 +31,15 @@ export async function createDevelopmentIndexes(): Promise<void> {
     User.createIndexes(),
     PatientProfile.createIndexes(),
     ClinicianProfile.createIndexes(),
+    Appointment.createIndexes(),
+    AppointmentSlot.createIndexes(),
+    AssessmentShare.createIndexes(),
+    AssessmentReview.createIndexes(),
+    Notification.createIndexes(),
+    CalendarConnection.createIndexes(),
+    PatientDataShare.createIndexes(),
+    SupportRequest.createIndexes(),
+    PatientRecord.createIndexes(),
   ]);
 
   console.log("Development database indexes created successfully.");

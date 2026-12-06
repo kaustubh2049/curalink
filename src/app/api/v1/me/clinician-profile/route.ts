@@ -30,6 +30,7 @@ export async function PATCH(request: Request) {
       },
     ).select(
       "displayName specialty licenseType licenseNumber " +
+        "qualification clinicName clinicAddress contactPhone consultationTypes " +
         "licenseJurisdiction verificationStatus completionStatus " +
         "experienceYears bio feeMinor currency weeklyAvailability",
     );
@@ -49,7 +50,12 @@ export async function PATCH(request: Request) {
         correlationId,
         data: {
           displayName: profile.displayName,
+          qualification: profile.qualification,
           specialty: profile.specialty,
+          clinicName: profile.clinicName,
+          clinicAddress: profile.clinicAddress,
+          contactPhone: profile.contactPhone,
+          consultationTypes: profile.consultationTypes,
           licenseType: profile.licenseType,
           licenseNumber: profile.licenseNumber,
           licenseJurisdiction: profile.licenseJurisdiction,

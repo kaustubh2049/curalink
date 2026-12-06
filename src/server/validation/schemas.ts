@@ -34,7 +34,10 @@ const weeklyAvailabilitySchema = z
     weekday: z.number().int().min(0).max(6),
     startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-    timezone: z.string().trim().min(1).max(64),
+    timezone: z.string().trim().min(1).max(64).refine((value) => {
+      try { new Intl.DateTimeFormat("en-US", { timeZone: value }); return true; }
+      catch { return false; }
+    }, { message: "Use a valid IANA time zone." }),
     slotDurationMinutes: z.number().int().min(1).max(240),
     effectiveFrom: z.string().datetime().optional(),
     effectiveUntil: z.string().datetime().optional(),
@@ -48,7 +51,12 @@ const weeklyAvailabilitySchema = z
 export const clinicianProfileUpdateSchema = z
   .object({
     displayName: z.string().trim().min(2).max(100).optional(),
+    qualification: z.string().trim().min(2).max(200).optional(),
     specialty: z.string().trim().min(2).max(100).optional(),
+    clinicName: z.string().trim().max(200).optional(),
+    clinicAddress: z.string().trim().max(500).optional(),
+    contactPhone: z.string().trim().max(40).optional(),
+    consultationTypes: z.array(z.enum(["online", "offline"])).min(1).max(2).optional(),
     experienceYears: z.number().int().min(0).max(80).optional(),
     bio: z.string().trim().max(2000).optional(),
     feeMinor: z.number().int().min(0).optional(),

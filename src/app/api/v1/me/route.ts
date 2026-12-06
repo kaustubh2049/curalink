@@ -45,7 +45,12 @@ export async function GET(request: Request) {
         profile = {
           type: "clinician",
           displayName: clinicianProfile.displayName,
+          qualification: clinicianProfile.qualification,
           specialty: clinicianProfile.specialty,
+          clinicName: clinicianProfile.clinicName,
+          clinicAddress: clinicianProfile.clinicAddress,
+          contactPhone: clinicianProfile.contactPhone,
+          consultationTypes: clinicianProfile.consultationTypes,
           licenseType: clinicianProfile.licenseType,
           licenseNumber: clinicianProfile.licenseNumber,
           licenseJurisdiction: clinicianProfile.licenseJurisdiction,

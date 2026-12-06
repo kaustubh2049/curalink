@@ -10,6 +10,7 @@ const patientFeatures: PatientFeature[] = [
   "appointments",
   "medical-records",
   "messages",
+  "notifications",
   "support",
   "settings",
 ];
@@ -20,7 +21,7 @@ export default async function PatientSectionPage({
   params: Promise<{ section: string }>;
 }) {
   const { section } = await params;
-  if (section === "profile") {
+  if (section === "profile" || section === "settings") {
     return <CuraLinkApp view="profile" />;
   }
 

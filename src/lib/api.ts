@@ -37,7 +37,12 @@ export interface PatientProfile {
 export interface ClinicianProfile {
   type: "clinician";
   displayName: string;
+  qualification?: string;
   specialty: string;
+  clinicName?: string;
+  clinicAddress?: string;
+  contactPhone?: string;
+  consultationTypes?: ("online" | "offline")[];
   licenseType: string;
   licenseNumber: string;
   licenseJurisdiction: string;
@@ -148,7 +153,12 @@ export interface PatientProfileUpdate {
 
 export interface ClinicianProfileUpdate {
   displayName?: string;
+  qualification?: string;
   specialty?: string;
+  clinicName?: string;
+  clinicAddress?: string;
+  contactPhone?: string;
+  consultationTypes?: ("online" | "offline")[];
   experienceYears?: number;
   bio?: string;
   feeMinor?: number;
@@ -344,7 +354,11 @@ function isClinicianProfile(value: unknown): value is ClinicianProfile {
 
   return (
     typeof value.displayName === "string" &&
+    (value.qualification === undefined || typeof value.qualification === "string") &&
     typeof value.specialty === "string" &&
+    (value.clinicName === undefined || typeof value.clinicName === "string") &&
+    (value.clinicAddress === undefined || typeof value.clinicAddress === "string") &&
+    (value.contactPhone === undefined || typeof value.contactPhone === "string") &&
     typeof value.licenseType === "string" &&
     typeof value.licenseNumber === "string" &&
     typeof value.licenseJurisdiction === "string" &&
@@ -571,10 +585,15 @@ export async function registerPatient(): Promise<void> {
 
 export interface ClinicianRegistration {
   displayName: string;
+  qualification: string;
   specialty: string;
   licenseType: string;
   licenseNumber: string;
   licenseJurisdiction: string;
+  experienceYears?: number;
+  clinicName?: string;
+  clinicAddress?: string;
+  contactPhone?: string;
 }
 
 export async function registerClinician(

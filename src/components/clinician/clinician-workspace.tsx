@@ -1,445 +1,136 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { CurrentUser, ClinicianProfileUpdate, WeeklyAvailability } from "@/lib/api";
+import type { FormEvent } from "react";
+import { MessagingPanel } from "@/components/messaging/messaging-panel";
+import { PatientNotifications } from "@/components/patient/portal-workflows";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
-import type { CurrentUser } from "@/lib/api";
-
-type ClinicianSection =
-  | "dashboard"
-  | "patients"
-  | "patient-profile"
-  | "assessment-reviews"
-  | "messages"
-  | "medical-records"
-  | "notifications"
-  | "appointments"
-  | "profile"
-  | "settings";
-
-const navigation: { id: ClinicianSection; label: string; icon: string }[] = [
-  { id: "dashboard", label: "Dashboard", icon: "▦" },
-  { id: "patients", label: "My Patients", icon: "♧" },
-  { id: "assessment-reviews", label: "Assessment Reviews", icon: "✓" },
-  { id: "appointments", label: "Appointments", icon: "▣" },
-  { id: "messages", label: "Messages", icon: "▱" },
-  { id: "medical-records", label: "Medical Records", icon: "▤" },
-  { id: "profile", label: "My Profile", icon: "♙" },
-];
-
-const patients = [
-  { name: "Aarav Sharma", id: "PT-4092", age: 32, gender: "Male", assessment: "Dec 5, 2026", consultation: "Nov 12, 2026", status: "Needs Review", initials: "AS", color: "lavender" },
-  { name: "Priya Deshpande", id: "PT-4118", age: 41, gender: "Female", assessment: "Dec 5, 2026", consultation: "Oct 28, 2026", status: "Urgent Review", initials: "PD", color: "coral" },
-  { name: "Kabir Malhotra", id: "PT-3984", age: 56, gender: "Male", assessment: "Dec 4, 2026", consultation: "Nov 19, 2026", status: "Active Follow-Up", initials: "KM", color: "cyan" },
-  { name: "Neha Verma", id: "PT-3871", age: 29, gender: "Female", assessment: "Nov 29, 2026", consultation: "Nov 25, 2026", status: "Stable", initials: "NV", color: "lime" },
-  { name: "Vikram Joshi", id: "PT-3710", age: 48, gender: "Male", assessment: "Nov 21, 2026", consultation: "Dec 4, 2026", status: "Stable", initials: "VJ", color: "blue" },
-];
-
-const appointments = [
-  { time: "09:00 AM", name: "Aarav Sharma", type: "Video follow-up", status: "Confirmed" },
-  { time: "10:30 AM", name: "Priya Deshpande", type: "Cardiology review", status: "Confirmed" },
-  { time: "11:15 AM", name: "Neha Verma", type: "Routine consultation", status: "Checked in" },
-  { time: "02:00 PM", name: "Ritu Kapoor", type: "Initial consultation", status: "Upcoming" },
-];
-
-const reviews = [
-  { name: "Aarav Sharma", id: "PT-4092", date: "Dec 5, 2026", symptoms: "Persistent dry cough & evening fever", priority: "Moderate" },
-  { name: "Priya Deshpande", id: "PT-4118", date: "Dec 5, 2026", symptoms: "Episodic palpitations & lightheadedness", priority: "Urgent" },
-  { name: "Kabir Malhotra", id: "PT-3984", date: "Dec 4, 2026", symptoms: "Morning joint stiffness & mild fatigue", priority: "Routine" },
-  { name: "Ritu Kapoor", id: "PT-3652", date: "Dec 4, 2026", symptoms: "Recurring headache and nausea", priority: "Moderate" },
-];
-
-const records = [
-  { patient: "Aarav Sharma", title: "Complete Blood Count (CBC)", type: "Lab Report", date: "Nov 24, 2026", format: "PDF" },
-  { patient: "Priya Deshpande", title: "ECG Report", type: "Diagnostic", date: "Nov 20, 2026", format: "PDF" },
-  { patient: "Kabir Malhotra", title: "Lipid Profile", type: "Lab Report", date: "Nov 18, 2026", format: "PDF" },
-  { patient: "Neha Verma", title: "Prescription", type: "Prescription", date: "Nov 15, 2026", format: "PDF" },
-];
-
-const conversations = [
-  { name: "Aarav Sharma", preview: "Thank you, doctor. I'll follow the advice.", time: "10:24 AM", initials: "AS", unread: true },
-  { name: "Priya Deshpande", preview: "I have attached my latest report.", time: "Yesterday", initials: "PD", unread: true },
-  { name: "Kabir Malhotra", preview: "The stiffness is getting better.", time: "Yesterday", initials: "KM", unread: false },
-  { name: "Neha Verma", preview: "See you at the appointment.", time: "Dec 3", initials: "NV", unread: false },
-];
-
-const notifications = [
-  { title: "New assessment needs your review", detail: "Aarav Sharma submitted a symptom assessment.", time: "10 minutes ago", icon: "✓", color: "yellow" },
-  { title: "Appointment confirmed", detail: "Priya Deshpande confirmed her appointment for today at 10:30 AM.", time: "1 hour ago", icon: "▣", color: "cyan" },
-  { title: "New message from a patient", detail: "Aarav Sharma sent you a message.", time: "2 hours ago", icon: "▱", color: "coral" },
-  { title: "Medical record uploaded", detail: "Kabir Malhotra added a new lab report.", time: "Yesterday", icon: "▤", color: "lavender" },
-];
-
-const sectionTitles: Record<ClinicianSection, string> = {
-  dashboard: "Dashboard",
-  patients: "My Patients",
-  "patient-profile": "Patient Profile",
-  "assessment-reviews": "Assessment Reviews",
-  messages: "Messages",
-  "medical-records": "Medical Records",
-  notifications: "Notifications",
-  appointments: "Appointments",
-  profile: "My Profile",
-  settings: "Settings",
-};
-
-function initials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .toUpperCase();
+type Section = "dashboard" | "patients" | "patient-profile" | "assessment-reviews" | "messages" | "medical-records" | "notifications" | "appointments" | "profile" | "settings";
+type AppointmentItem = { id: string; patientId: string; otherPartyName: string; type: string; startAt: string; endAt: string; timezone: string; reason: string; status: string; meetUrl?: string; clinicAddress?: string; rejectionReason?: string; proposedStartAt?: string; proposedEndAt?: string };
+type PatientItem = { id: string; name: string; connectedAt: string; profileShared: boolean; recordsShared?: boolean };
+type PatientDetail = { id: string; name: string; profileShared: boolean; recordsShared: boolean; profile: { locale?: string; region?: string; medicalContext?: Record<string, unknown> } | null; sharedAssessments: { id: string; symptoms: { primary: string }; status: string; createdAt?: string }[]; records: { id: string; displayName: string; createdAt: string; downloadUrl: string }[] };
+type ReviewItem = { id: string; patientId: string; patientName: string; symptoms: { primary: string }; status: string; report: { summary?: string; urgency?: string; urgencyReason?: string; recommendations?: string[] } | null; review: { status: string } | null };
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers }, cache: "no-store" });
+  const payload = await response.json() as { success?: boolean; data?: T; message?: string };
+  if (!response.ok || !payload.success) throw new Error(payload.message ?? "The request could not be completed.");
+  return payload.data as T;
+}
+function ErrorMessage({ children }: { children: string }) { return children ? <p className="portal-error" role="alert">{children}</p> : null; }
+function Loading({ children = "Loading…" }: { children?: string }) { return <p role="status">{children}</p>; }
+function appointmentLocalToUtc(date: string, time: string, timezone: string) {
+  const [year, month, day] = date.split("-").map(Number); const [hour, minute] = time.split(":").map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute); let utc = target;
+  for (let i = 0; i < 4; i++) {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(utc));
+    const read = (key: string) => Number(parts.find((part) => part.type === key)?.value ?? 0);
+    utc += target - Date.UTC(read("year"), read("month") - 1, read("day"), read("hour"), read("minute"));
+  }
+  return new Date(utc);
 }
 
-function Avatar({ name, tone = "lavender" }: { name: string; tone?: string }) {
-  return <span className={`cl-avatar cl-tone-${tone}`} aria-hidden="true">{initials(name)}</span>;
-}
-
-function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: string }) {
-  return <span className={`cl-badge cl-badge-${tone}`}>{children}</span>;
-}
-
-function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`cl-card ${className}`}>{children}</section>;
-}
-
-function PageIntro({ eyebrow, title, description, children }: { eyebrow?: string; title: string; description?: string; children?: ReactNode }) {
-  return (
-    <div className="cl-page-intro">
-      <div>
-        {eyebrow ? <p className="cl-eyebrow">{eyebrow}</p> : null}
-        <h2>{title}</h2>
-        {description ? <p>{description}</p> : null}
-      </div>
-      {children ? <div className="cl-intro-actions">{children}</div> : null}
-    </div>
-  );
-}
-
-function ClinicianNavigation({ active, onNavigate }: { active: ClinicianSection; onNavigate?: () => void }) {
-  return (
-    <nav className="cl-nav" aria-label="Clinician navigation">
-      {navigation.map((item) => (
-        <Link
-          aria-current={active === item.id ? "page" : undefined}
-          className={`cl-nav-link${active === item.id ? " cl-nav-active" : ""}`}
-          href={`/clinician/${item.id}`}
-          key={item.id}
-          onClick={onNavigate}
-        >
-          <span aria-hidden="true">{item.icon}</span>
-          <span>{item.label}</span>
-          {item.id === "assessment-reviews" ? <Badge tone="warning">4</Badge> : null}
-          {item.id === "messages" ? <Badge tone="coral">3</Badge> : null}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-export function ClinicianWorkspace({
-  user,
-  activeSection,
-  onSignOut,
-  signingOut,
-}: {
-  user: CurrentUser;
-  activeSection: ClinicianSection;
-  onSignOut: () => void;
-  signingOut: boolean;
-}) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All Statuses");
-  const [selectedConversation, setSelectedConversation] = useState(0);
-  const [message, setMessage] = useState("");
-  const [sentMessage, setSentMessage] = useState("");
+export function ClinicianWorkspace({ user, activeSection, onSignOut, signingOut }: { user: CurrentUser; activeSection: Section; onSignOut: () => void; signingOut: boolean }) {
+  const [menu, setMenu] = useState(false);
   const [notice, setNotice] = useState("");
-  const [selectedRecord, setSelectedRecord] = useState(0);
-  const [reviewTab, setReviewTab] = useState("Pending");
-  const [readAll, setReadAll] = useState(false);
-  const [profileName, setProfileName] = useState(
-    user.profile?.type === "clinician" ? user.profile.displayName : user.name,
-  );
-  const [profileBio, setProfileBio] = useState(
-    user.profile?.type === "clinician"
-      ? user.profile.bio ??
-        "Dr. Ananya Sharma is an experienced internal medicine specialist focused on patient-centered care."
-      : "Dr. Ananya Sharma is an experienced internal medicine specialist focused on patient-centered care.",
-  );
-  const [appointmentFilter, setAppointmentFilter] = useState("Today");
-
-  const doctorName = profileName || user.name;
-  const filteredPatients = patients.filter((patient) => {
-    const matchesQuery = `${patient.name} ${patient.id}`.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "All Statuses" || patient.status === statusFilter;
-    return matchesQuery && matchesStatus;
-  });
-
-  function showPrototypeNotice(text: string) {
-    setNotice(`${text} This preview is not connected to a backend.`);
-  }
-
-  function renderDashboard() {
-    return (
-      <div className="cl-stack">
-        <section className="cl-card cl-welcome">
-          <div>
-            <p className="cl-eyebrow">Clinician workspace</p>
-            <h2>Good morning, {doctorName}</h2>
-            <p>Here&apos;s an overview of your clinical activity.</p>
-          </div>
-          <div className="cl-actions">
-            <Link className="cl-button cl-button-primary" href="/clinician/assessment-reviews">Review Assessments</Link>
-            <Link className="cl-button cl-button-lime" href="/clinician/patients">View Patients</Link>
-            <Link className="cl-button" href="/clinician/appointments">View Appointments</Link>
-            <Link className="cl-button" href="/clinician/messages">Open Messages</Link>
-          </div>
-        </section>
-
-        <section className="cl-stat-grid" aria-label="Clinical activity summary">
-          {[
-            ["Total Patients", "148", "♧", "lavender"],
-            ["Pending Reviews", "4", "◷", "yellow"],
-            ["Today's Visits", "7", "▣", "cyan"],
-            ["Completed (Wk)", "29", "✓", "lime"],
-          ].map(([label, value, icon, tone]) => (
-            <article className={`cl-stat cl-tone-bg-${tone}`} key={label}>
-              <div><p>{label}</p><strong>{value}</strong></div>
-              <span aria-hidden="true">{icon}</span>
-            </article>
-          ))}
-        </section>
-
-        <Card className="cl-table-card">
-          <div className="cl-card-heading"><h3>Pending Assessment Reviews</h3><Link href="/clinician/assessment-reviews">View all (4) →</Link></div>
-          <div className="cl-table-wrap">
-            <table className="cl-table">
-              <thead><tr><th>Patient</th><th>Date</th><th>Reported symptoms</th><th>AI status</th><th>Priority</th><th /></tr></thead>
-              <tbody>{reviews.slice(0, 3).map((review) => (
-                <tr key={review.id}>
-                  <td><strong>{review.name}</strong><small>{review.id}</small></td>
-                  <td>{review.date}</td><td>{review.symptoms}</td>
-                  <td><Badge tone="blue">Summary Ready</Badge></td>
-                  <td><Badge tone={review.priority === "Urgent" ? "coral" : review.priority === "Moderate" ? "warning" : "good"}>{review.priority}</Badge></td>
-                  <td><Link className="cl-button cl-button-small cl-button-lime" href="/clinician/assessment-reviews">View report</Link></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        </Card>
-
-        <div className="cl-two-col">
-          <Card>
-            <div className="cl-card-heading"><h3>Today&apos;s Appointments</h3><Link href="/clinician/appointments">View schedule →</Link></div>
-            <div className="cl-list">{appointments.slice(0, 3).map((appointment) => (
-              <Link className="cl-list-row" href="/clinician/appointments" key={appointment.time}>
-                <time>{appointment.time}</time><span><strong>{appointment.name}</strong><small>{appointment.type}</small></span><Badge tone="good">{appointment.status}</Badge>
-              </Link>
-            ))}</div>
-          </Card>
-          <Card>
-            <div className="cl-card-heading"><h3>Weekly Activity</h3><span className="cl-muted">This week</span></div>
-            <div className="cl-chart" aria-label="Weekly activity: 18, 24, 16, 29, 22, 32, 12">
-              {[18, 24, 16, 29, 22, 32, 12].map((height, index) => <div key={index}><span style={{ height: `${height * 3}px` }} /><small>{["M", "T", "W", "T", "F", "S", "S"][index]}</small></div>)}
-            </div>
-            <p className="cl-caption">Assessments and consultations completed this week.</p>
-          </Card>
-        </div>
-        <Card>
-          <div className="cl-card-heading"><h3>Recent Patient Activity</h3><Link href="/clinician/patients">All patients →</Link></div>
-          <div className="cl-list">
-            <div className="cl-list-row"><Avatar name="Aarav Sharma" /><span><strong>Aarav Sharma</strong><small>Submitted a symptom assessment</small></span><time>10 min ago</time></div>
-            <div className="cl-list-row"><Avatar name="Priya Deshpande" tone="coral" /><span><strong>Priya Deshpande</strong><small>Confirmed today&apos;s appointment</small></span><time>1 hr ago</time></div>
-          </div>
-        </Card>
-      </div>
-    );
-  }
-
-  function renderPatients() {
-    return (
-      <div className="cl-stack">
-        <PageIntro title="My Patients" description="Review patient profiles and recent clinical activity." />
-        <Card>
-          <div className="cl-filter-grid">
-            <label className="cl-search"><span className="cl-sr-only">Search patients</span><span aria-hidden="true">⌕</span><input onChange={(event) => setSearch(event.target.value)} placeholder="Search by patient name or ID…" value={search} /></label>
-            <label><span className="cl-sr-only">Filter by patient status</span><select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}><option>All Statuses</option><option>Needs Review</option><option>Urgent Review</option><option>Active Follow-Up</option><option>Stable</option></select></label>
-            <label><span className="cl-sr-only">Filter by activity period</span><select defaultValue="Last 30 Days"><option>Last 30 Days</option><option>Last 7 Days</option><option>Today</option></select></label>
-            <button className="cl-button cl-button-lime" onClick={() => showPrototypeNotice("Patient list filtered.")} type="button">Filter</button>
-          </div>
-          <p className="cl-caption cl-filter-summary">Showing {filteredPatients.length} of 148 sample patients · Select a profile to view details</p>
-        </Card>
-        <Card className="cl-table-card">
-          <div className="cl-table-wrap">
-            <table className="cl-table">
-              <thead><tr><th>Patient name</th><th>Patient ID</th><th>Age / Gender</th><th>Last assessment</th><th>Last consultation</th><th>Status</th><th /></tr></thead>
-              <tbody>{filteredPatients.map((patient) => (
-                <tr key={patient.id}>
-                  <td><span className="cl-patient-cell"><Avatar name={patient.name} tone={patient.color} /><strong>{patient.name}</strong></span></td>
-                  <td>{patient.id}</td><td>{patient.age} · {patient.gender}</td><td>{patient.assessment}</td><td>{patient.consultation}</td>
-                  <td><Badge tone={patient.status.includes("Urgent") ? "coral" : patient.status === "Stable" ? "good" : patient.status === "Needs Review" ? "warning" : "cyan"}>{patient.status}</Badge></td>
-                  <td><Link className="cl-button cl-button-small cl-button-primary" href="/clinician/patient-profile">View profile</Link></td>
-                </tr>
-              ))}</tbody>
-            </table>
-            {filteredPatients.length === 0 ? <p className="cl-empty">No sample patients match these filters.</p> : null}
-          </div>
-          <div className="cl-table-footer"><span>Page 1 of 30</span><div><button className="cl-button cl-button-small" disabled type="button">Previous</button><button className="cl-button cl-button-small cl-button-primary" type="button">1</button><button className="cl-button cl-button-small" onClick={() => showPrototypeNotice("Pagination")} type="button">2</button><button className="cl-button cl-button-small" onClick={() => showPrototypeNotice("Pagination")} type="button">Next</button></div></div>
-        </Card>
-      </div>
-    );
-  }
-
-  function renderPatientProfile() {
-    return (
-      <div className="cl-stack">
-        <section className="cl-card cl-patient-banner">
-          <Avatar name="Aarav Sharma" />
-          <div className="cl-patient-overview"><div className="cl-inline"><h2>Aarav Sharma</h2><Badge tone="cyan">PT-4092</Badge><Badge tone="warning">Needs Review</Badge></div><p>32 yrs · Male · Blood Group O+ · Registered Jan 14, 2026</p><p className="cl-caption">Authorized contact: +91 98765 43210 · aarav.sharma@curalink.demo</p></div>
-          <div className="cl-actions"><Link className="cl-button cl-button-lime" href="/clinician/assessment-reviews">Review latest assessment</Link><Link className="cl-button" href="/clinician/messages">Message patient</Link></div>
-        </section>
-        <div className="cl-two-col cl-profile-grid">
-          <div className="cl-stack">
-            <Card><h3>Personal &amp; Clinical Summary</h3><div className="cl-summary-grid"><div><small>Known allergies</small><strong>None reported</strong></div><div><small>Preferred language</small><strong>English</strong></div></div><h4>Medical History</h4><ul><li>Seasonal allergic rhinitis (managed)</li><li>No history of hypertension or diabetes</li></ul><h4>Current Medications</h4><ul><li>Paracetamol 650 mg (as needed for fever)</li><li>Saline nasal spray (twice daily)</li></ul></Card>
-            <Card><div className="cl-card-heading"><h3>Medical Records</h3><Link href="/clinician/medical-records">All files →</Link></div><button className="cl-document-row" onClick={() => { setSelectedRecord(0); showPrototypeNotice("Record preview opened."); }} type="button"><span><strong>Complete Blood Count (CBC)</strong><small>Nov 24, 2026 · PDF</small></span><span>Open →</span></button></Card>
-          </div>
-          <div className="cl-stack">
-            <Card><h3>Previous Symptom Assessments</h3><div className="cl-list"><div className="cl-history-item"><div className="cl-inline cl-between"><small>Dec 5, 2026 · ASM-8841</small><Badge tone="warning">Pending review</Badge></div><strong>Persistent dry cough &amp; mild evening fever (3 days)</strong><Link href="/clinician/assessment-reviews">Open assessment report →</Link></div><div className="cl-history-item"><div className="cl-inline cl-between"><small>Nov 12, 2026 · ASM-8510</small><Badge tone="good">Reviewed</Badge></div><strong>Seasonal sinus pressure &amp; morning congestion</strong><p>Clinician note: Advised hydration and saline rinse; resolved.</p></div></div></Card>
-            <Card><h3>Consultation History</h3><div className="cl-list">{appointments.slice(0, 2).map((appointment, index) => <div className="cl-list-row" key={appointment.name}><span><strong>{index === 0 ? "Video Follow-Up (Scheduled)" : "Sinusitis Review Consultation"}</strong><small>{index === 0 ? "Dec 5, 2026 · 10:30 AM" : "Nov 12, 2026 · 11:15 AM"}</small></span><Badge tone={index === 0 ? "good" : "blue"}>{index === 0 ? "Confirmed" : "Completed"}</Badge></div>)}</div></Card>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  function renderReviews() {
-    return (
-      <div className="cl-stack">
-        <PageIntro title="Assessment Reviews" description="Review symptom reports and add your independent clinical evaluation." />
-        <div className="cl-tabs" role="tablist" aria-label="Assessment status">{["Pending", "Reviewed", "All"].map((tab) => <button aria-selected={reviewTab === tab} className={reviewTab === tab ? "cl-tab cl-tab-active" : "cl-tab"} key={tab} onClick={() => setReviewTab(tab)} role="tab" type="button">{tab}{tab === "Pending" ? " (4)" : ""}</button>)}</div>
-        <div className="cl-review-layout">
-          <Card className="cl-review-queue"><div className="cl-card-heading"><h3>Assessment Queue</h3><Badge tone="warning">4 pending</Badge></div>{reviews.map((review, index) => <button className={`cl-queue-item${index === 0 ? " cl-queue-selected" : ""}`} key={review.id} onClick={() => showPrototypeNotice(`${review.name}'s review selected.`)} type="button"><span className="cl-inline cl-between"><strong>{review.name}</strong><Badge tone={review.priority === "Urgent" ? "coral" : "warning"}>{review.priority}</Badge></span><small>{review.date} · {review.id}</small><span>{review.symptoms}</span></button>)}</Card>
-          <div className="cl-stack">
-            <Card><div className="cl-card-heading"><h3>Aarav Sharma (32 yrs, Male)</h3><Badge tone="warning">Pending review</Badge></div><p className="cl-caption">Patient context · Blood group O+ · Known allergies: none reported</p><div className="cl-detail-block"><h4>Reported Symptoms</h4><p>Persistent dry cough and mild evening fever for the past 3 days. Symptoms are more noticeable in the evening.</p><p className="cl-caption">Onset: 3 days ago · Severity: Moderate · Fever: 38.1°C</p></div><div className="cl-detail-block"><h4>AI Preliminary Assessment Summary</h4><p>The reported symptoms may be consistent with a respiratory infection. This automated summary is informational and is not a diagnosis.</p><Badge tone="warning">Moderate priority</Badge></div><div className="cl-detail-block"><h4>Risk Information</h4><p>No emergency warning signs were reported. Consider the symptom duration and patient history in your review.</p></div></Card>
-            <Card><h3>Clinician Independent Evaluation</h3><p className="cl-caption">This local preview does not save clinical notes or update patient records.</p><label className="cl-field">Clinical notes<textarea placeholder="Enter your independent evaluation…" rows={4} /></label><div className="cl-field-grid"><label className="cl-field">Assessment status<select defaultValue="Reviewed"><option>Reviewed</option><option>Needs follow-up</option><option>Escalate</option></select></label><label className="cl-field">Follow-up<select defaultValue="No follow-up"><option>No follow-up</option><option>Schedule consultation</option><option>Request more information</option></select></label></div><div className="cl-actions"><button className="cl-button cl-button-primary" onClick={() => showPrototypeNotice("Review draft saved.")} type="button">Save review draft</button><button className="cl-button cl-button-lime" onClick={() => showPrototypeNotice("Review marked complete.")} type="button">Complete review</button></div></Card>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  function renderMessages() {
-    return (
-      <div className="cl-stack cl-messages-page">
-        <PageIntro title="Messages" description="Patient conversations · sample content" />
-        <Card className="cl-messages">
-          <section className="cl-conversation-list" aria-label="Patient conversations">
-            <label className="cl-search"><span aria-hidden="true">⌕</span><input placeholder="Search conversations…" onChange={(event) => setSearch(event.target.value)} value={search} /></label>
-            {conversations.filter((item) => item.name.toLowerCase().includes(search.toLowerCase())).map((item, index) => <button className={`cl-conversation${selectedConversation === index ? " cl-conversation-selected" : ""}`} key={item.name} onClick={() => setSelectedConversation(index)} type="button"><Avatar name={item.name} /><span><strong>{item.name}</strong><small>{item.preview}</small></span><time>{item.time}</time>{item.unread ? <i aria-label="Unread" /> : null}</button>)}
-          </section>
-          <section className="cl-thread" aria-label={`Conversation with ${conversations[selectedConversation]?.name ?? "patient"}`}>
-            <div className="cl-thread-header"><Avatar name={conversations[selectedConversation]?.name ?? "Patient"} /><div><strong>{conversations[selectedConversation]?.name}</strong><small>Patient · Sample conversation</small></div><Link className="cl-button cl-button-small" href="/clinician/patient-profile">View profile</Link></div>
-            <div className="cl-thread-body"><p className="cl-thread-date">Today</p><div className="cl-bubble cl-bubble-in">Good morning, doctor. My cough is still there, but the fever seems lower.</div><div className="cl-bubble cl-bubble-out">Thanks for the update. Please continue to monitor your temperature and keep hydrated. We can discuss this during your follow-up.</div><div className="cl-bubble cl-bubble-in">Thank you, doctor. I&apos;ll follow the advice.</div>{sentMessage ? <div className="cl-bubble cl-bubble-out">{sentMessage}</div> : null}</div>
-            <form className="cl-compose" onSubmit={(event) => { event.preventDefault(); if (!message.trim()) return; setSentMessage(message.trim()); setMessage(""); showPrototypeNotice("Message added to this preview."); }}><label className="cl-sr-only" htmlFor="clinician-message">Write a message</label><input id="clinician-message" onChange={(event) => setMessage(event.target.value)} placeholder="Write a message…" value={message} /><button className="cl-button cl-button-primary" type="submit">Send</button></form>
-          </section>
-        </Card>
-      </div>
-    );
-  }
-
-  function renderRecords() {
-    return (
-      <div className="cl-stack">
-        <PageIntro title="Medical Records" description="Browse patient documents and preview a sample record." />
-        <Card><div className="cl-filter-grid cl-record-filters"><label className="cl-search"><span aria-hidden="true">⌕</span><input onChange={(event) => setSearch(event.target.value)} placeholder="Search patient or record…" value={search} /></label><label><span className="cl-sr-only">Record type</span><select defaultValue="All record types"><option>All record types</option><option>Lab Report</option><option>Diagnostic</option><option>Prescription</option></select></label><label><span className="cl-sr-only">Date range</span><select defaultValue="All time"><option>All time</option><option>Last 30 days</option><option>Last 7 days</option></select></label><button className="cl-button cl-button-lime" onClick={() => showPrototypeNotice("Records filtered.")} type="button">Filter</button></div></Card>
-        <div className="cl-record-layout">
-          <Card className="cl-table-card"><div className="cl-table-wrap"><table className="cl-table"><thead><tr><th>Record</th><th>Patient</th><th>Type</th><th>Date added</th><th>Format</th><th /></tr></thead><tbody>{records.filter((record) => `${record.patient} ${record.title}`.toLowerCase().includes(search.toLowerCase())).map((record) => <tr key={record.title}><td><button className="cl-record-link" onClick={() => setSelectedRecord(records.indexOf(record))} type="button">{record.title}</button></td><td>{record.patient}</td><td>{record.type}</td><td>{record.date}</td><td><Badge tone="neutral">{record.format}</Badge></td><td><button className="cl-button cl-button-small" onClick={() => setSelectedRecord(records.indexOf(record))} type="button">Preview</button></td></tr>)}</tbody></table></div></Card>
-          <Card className="cl-record-preview"><div className="cl-preview-sheet"><span className="cl-file-icon">PDF</span><p className="cl-eyebrow">Medical record preview</p><h3>{records[selectedRecord]?.title ?? "Complete Blood Count (CBC)"}</h3><p>{records[selectedRecord]?.patient ?? "Aarav Sharma"} · {records[selectedRecord]?.date ?? "Nov 24, 2026"}</p><div className="cl-preview-lines"><i /><i /><i /><i /><i /></div><p className="cl-caption">Sample document · preview only</p></div><button className="cl-button cl-button-lime" onClick={() => showPrototypeNotice("Record download")} type="button">Download record</button></Card>
-        </div>
-      </div>
-    );
-  }
-
-  function renderNotifications() {
-    return (
-      <div className="cl-stack">
-        <PageIntro title="Notifications" description="Updates about patient activity, appointments, and records.">
-          <button className="cl-button" onClick={() => setReadAll(true)} type="button">{readAll ? "All caught up" : "Mark all as read"}</button>
-        </PageIntro>
-        <Card><div className="cl-card-heading"><h3>Today</h3><span className="cl-caption">{readAll ? "No unread notifications" : "5 unread"}</span></div><div className="cl-list">{notifications.slice(0, 3).map((item) => <article className={`cl-notification${readAll ? " cl-notification-read" : ""}`} key={item.title}><span className={`cl-notification-icon cl-tone-bg-${item.color}`} aria-hidden="true">{item.icon}</span><div><strong>{item.title}</strong><p>{item.detail}</p><small>{item.time}</small></div>{!readAll ? <i aria-label="Unread" /> : null}</article>)}</div></Card>
-        <Card><div className="cl-card-heading"><h3>Earlier</h3><span className="cl-caption">Previous updates</span></div><div className="cl-list">{notifications.slice(3).map((item) => <article className="cl-notification cl-notification-read" key={item.title}><span className={`cl-notification-icon cl-tone-bg-${item.color}`} aria-hidden="true">{item.icon}</span><div><strong>{item.title}</strong><p>{item.detail}</p><small>{item.time}</small></div></article>)}</div></Card>
-      </div>
-    );
-  }
-
-  function renderAppointments() {
-    const visibleAppointments = appointmentFilter === "Upcoming" ? appointments.slice(2) : appointmentFilter === "Past" ? appointments.slice(0, 1) : appointments;
-    return (
-      <div className="cl-stack">
-        <PageIntro title="Appointments" description="Review the clinician schedule and sample appointment details.">
-          <button className="cl-button cl-button-primary" onClick={() => showPrototypeNotice("New appointment")} type="button">＋ New appointment</button>
-        </PageIntro>
-        <div className="cl-tabs" aria-label="Appointment view">{["Today", "Upcoming", "Past"].map((tab) => <button aria-pressed={appointmentFilter === tab} className={appointmentFilter === tab ? "cl-tab cl-tab-active" : "cl-tab"} key={tab} onClick={() => setAppointmentFilter(tab)} type="button">{tab}</button>)}</div>
-        <div className="cl-appointment-layout">
-          <Card><div className="cl-card-heading"><h3>Dec 5, 2026 Schedule</h3><button className="cl-button cl-button-small" onClick={() => showPrototypeNotice("Date navigation")} type="button">‹ &nbsp; Today &nbsp; ›</button></div><div className="cl-list">{visibleAppointments.map((item, index) => <button className={`cl-schedule-row${index === 0 ? " cl-schedule-selected" : ""}`} key={item.time} onClick={() => showPrototypeNotice(`${item.name}'s appointment selected.`)} type="button"><time>{item.time}</time><span><strong>{item.name}</strong><small>{item.type}</small></span><Badge tone={item.status === "Confirmed" ? "good" : "blue"}>{item.status}</Badge></button>)}</div></Card>
-          <Card><p className="cl-eyebrow">Appointment details</p><h3>Aarav Sharma</h3><Badge tone="good">Confirmed</Badge><dl className="cl-details"><div><dt>Date &amp; time</dt><dd>Dec 5, 2026 · 09:00 AM</dd></div><div><dt>Appointment type</dt><dd>Video follow-up</dd></div><div><dt>Patient ID</dt><dd>PT-4092</dd></div><div><dt>Reason for visit</dt><dd>Follow-up for persistent cough and fever.</dd></div></dl><div className="cl-actions cl-vertical-actions"><Link className="cl-button" href="/clinician/patient-profile">View patient profile</Link><button className="cl-button cl-button-primary" onClick={() => showPrototypeNotice("Video visit")} type="button">Join video visit</button><button className="cl-button" onClick={() => showPrototypeNotice("Reschedule")} type="button">Reschedule</button></div></Card>
-        </div>
-      </div>
-    );
-  }
-
-  function renderProfile() {
-    return (
-      <div className="cl-stack">
-        <PageIntro title={activeSection === "settings" ? "Settings" : "My Profile"} description="Manage your clinician profile and account preferences." />
-        <Card className="cl-profile-header"><Avatar name={doctorName} tone="lime" /><div><h3>{doctorName}</h3><p>Internal Medicine · MD</p><Badge tone="good">Verified clinician</Badge></div><button className="cl-button" onClick={() => showPrototypeNotice("Profile photo change")} type="button">Change photo</button></Card>
-        <div className="cl-two-col">
-          <Card><h3>Professional &amp; Contact Information</h3><div className="cl-form-grid"><label className="cl-field">Display name<input onChange={(event) => setProfileName(event.target.value)} value={profileName} /></label><label className="cl-field">Specialty<input defaultValue="Internal Medicine" /></label><label className="cl-field">License number<input defaultValue="MH-MCI-284751" /></label><label className="cl-field">Years of experience<input defaultValue="12" type="number" /></label><label className="cl-field">Consultation fee<input defaultValue="₹800" /></label><label className="cl-field cl-field-wide">Biography<textarea onChange={(event) => setProfileBio(event.target.value)} rows={4} value={profileBio} /></label></div><button className="cl-button cl-button-primary" onClick={() => showPrototypeNotice("Profile changes")} type="button">Save changes</button></Card>
-          <div className="cl-stack"><Card><div className="cl-card-heading"><h3>Account Settings</h3></div><label className="cl-setting-row"><span><strong>Email notifications</strong><small>Receive appointment and patient updates</small></span><input defaultChecked type="checkbox" /></label><label className="cl-setting-row"><span><strong>Message notifications</strong><small>Get notified when a patient sends a message</small></span><input defaultChecked type="checkbox" /></label><label className="cl-setting-row"><span><strong>Two-step sign-in</strong><small>Add an extra layer of account security</small></span><input type="checkbox" /></label></Card><Card><h3>Weekly Availability</h3>{["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map((day, index) => <div className="cl-availability-row" key={day}><strong>{day}</strong><span>{index < 4 ? "09:00 AM – 05:00 PM" : "09:00 AM – 01:00 PM"}</span><Badge tone="good">Available</Badge></div>)}<button className="cl-button cl-button-lime" onClick={() => showPrototypeNotice("Availability changes")} type="button">Edit availability</button></Card></div>
-        </div>
-      </div>
-    );
-  }
-
-  const pageContent: Record<ClinicianSection, () => React.ReactNode> = {
-    dashboard: renderDashboard,
-    patients: renderPatients,
-    "patient-profile": renderPatientProfile,
-    "assessment-reviews": renderReviews,
-    messages: renderMessages,
-    "medical-records": renderRecords,
-    notifications: renderNotifications,
-    appointments: renderAppointments,
-    profile: renderProfile,
-    settings: renderProfile,
-  };
-
-  return (
-    <div className="cl-app-shell">
-      <aside className="cl-sidebar">
-        <div className="cl-sidebar-top">
-          <Link className="cl-brand" href="/clinician/dashboard"><span aria-hidden="true">✚</span><span><strong>CuraLink</strong><small>Clinician Portal</small></span></Link>
-          <ClinicianNavigation active={activeSection} />
-        </div>
-        <div className="cl-sidebar-bottom">
-          <Link className="cl-nav-link" href="/clinician/settings"><span aria-hidden="true">⚙</span><span>Settings</span></Link>
-          <button className="cl-nav-link cl-signout" disabled={signingOut} onClick={onSignOut} type="button"><span aria-hidden="true">↪</span><span>{signingOut ? "Signing out…" : "Sign out"}</span></button>
-        </div>
-      </aside>
-      <div className="cl-main-column">
-        <header className="cl-topbar">
-          <div className="cl-topbar-title"><button aria-expanded={menuOpen} aria-label="Open navigation menu" className="cl-menu-button" onClick={() => setMenuOpen(true)} type="button">☰</button><h1>{sectionTitles[activeSection]}</h1></div>
-          <div className="cl-topbar-actions"><Link aria-label="Notifications (5 unread)" className="cl-notification-button" href="/clinician/notifications">♧<span>5</span></Link><div className="cl-account-chip"><Avatar name={doctorName} tone="lime" /><span><strong>{doctorName}</strong><small>{user.profile?.type === "clinician" ? user.profile.specialty : "Clinician"} · Clinician</small></span></div></div>
-        </header>
-        <div className="cl-prototype-note" role="note">Preview UI · Sample data · Not connected to backend</div>
-        {notice ? <div className="cl-inline-notice" role="status">{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")} type="button">×</button></div> : null}
-        <main className="cl-main-content">{pageContent[activeSection]()}</main>
-      </div>
-      {menuOpen ? <div className="cl-drawer-backdrop" onClick={() => setMenuOpen(false)}><section aria-label="Clinician navigation menu" aria-modal="true" className="cl-drawer" onClick={(event) => event.stopPropagation()} role="dialog"><div className="cl-drawer-heading"><Link className="cl-brand" href="/clinician/dashboard"><span aria-hidden="true">✚</span><span><strong>CuraLink</strong><small>Clinician Portal</small></span></Link><button aria-label="Close navigation menu" className="cl-menu-button" onClick={() => setMenuOpen(false)} type="button">×</button></div><ClinicianNavigation active={activeSection} onNavigate={() => setMenuOpen(false)} /><button className="cl-nav-link cl-signout" disabled={signingOut} onClick={onSignOut} type="button"><span aria-hidden="true">↪</span><span>{signingOut ? "Signing out…" : "Sign out"}</span></button></section></div> : null}
+  const nav: { id: Section; label: string }[] = [
+    { id: "dashboard", label: "Dashboard" }, { id: "patients", label: "My Patients" },
+    { id: "assessment-reviews", label: "Assessment Reviews" }, { id: "appointments", label: "Appointments" },
+    { id: "messages", label: "Messages" }, { id: "medical-records", label: "Medical Records" },
+    { id: "notifications", label: "Notifications" }, { id: "settings", label: "Profile & Settings" },
+  ];
+  const title = nav.find((item) => item.id === activeSection)?.label ?? "Clinician Portal";
+  return <div className="cl-app-shell">
+    <aside className="cl-sidebar"><div className="cl-sidebar-top"><Link className="cl-brand" href="/clinician/dashboard"><span aria-hidden="true">✚</span><span><strong>CuraLink</strong><small>Clinician Portal</small></span></Link><nav className="cl-nav" aria-label="Clinician navigation">{nav.map((item) => <Link key={item.id} aria-current={activeSection === item.id ? "page" : undefined} className={`cl-nav-link${activeSection === item.id ? " cl-nav-active" : ""}`} href={`/clinician/${item.id}`} onClick={() => setMenu(false)}>{item.label}</Link>)}</nav></div><button className="cl-nav-link cl-signout" disabled={signingOut} onClick={onSignOut} type="button">{signingOut ? "Signing out…" : "Sign out"}</button></aside>
+    <div className="cl-main-column"><header className="cl-topbar"><div className="cl-topbar-title"><button className="cl-menu-button" type="button" onClick={() => setMenu(!menu)} aria-expanded={menu}>☰</button><h1>{title}</h1></div><div className="cl-topbar-actions"><NotificationBell href="/clinician/notifications" /><div className="cl-account-chip"><span><strong>{user.profile?.type === "clinician" ? user.profile.displayName : user.name}</strong><small>{user.profile?.type === "clinician" ? user.profile.specialty : "Clinician"}</small></span></div></div></header>
+      {menu ? <nav className="mobile-portal-nav">{nav.map((item) => <Link key={item.id} href={`/clinician/${item.id}`} onClick={() => setMenu(false)}>{item.label}</Link>)}</nav> : null}
+      {notice ? <p className="portal-success" role="status">{notice}</p> : null}
+      <main className="cl-main-content">{activeSection === "dashboard" ? <ClinicianDashboard user={user} />
+        : activeSection === "patients" || activeSection === "patient-profile" ? <ClinicianPatients />
+        : activeSection === "assessment-reviews" ? <ClinicianReviews />
+        : activeSection === "appointments" ? <ClinicianAppointments />
+        : activeSection === "messages" ? <MessagingPanel heading="Messages with patients" />
+        : activeSection === "notifications" ? <PatientNotifications />
+        : activeSection === "medical-records" ? <ClinicianRecords />
+        : <ClinicianSettings user={user} onNotice={setNotice} />}</main>
     </div>
-  );
+  </div>;
+}
+
+function ClinicianDashboard({ user }: { user: CurrentUser }) {
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]); const [patients, setPatients] = useState<PatientItem[]>([]); const [reviews, setReviews] = useState<ReviewItem[]>([]); const [error, setError] = useState(""); const [loading, setLoading] = useState(true);
+  useEffect(() => { void Promise.all([api<AppointmentItem[]>("/api/v1/appointments"), api<PatientItem[]>("/api/v1/clinician/patients"), api<ReviewItem[]>("/api/v1/clinician/assessments")]).then(([a, p, r]) => { setAppointments(a); setPatients(p); setReviews(r); }).catch((e) => setError(e instanceof Error ? e.message : "Dashboard could not load.")).finally(() => setLoading(false)); }, []);
+  const pending = appointments.filter((a) => a.status === "pending"); const upcoming = appointments.filter((a) => a.status === "accepted" && new Date(a.startAt) >= new Date()).sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const metrics = [
+    { label: "Connected patients", value: patients.length, icon: "♙", tone: "lavender" },
+    { label: "Pending requests", value: pending.length, icon: "◷", tone: "coral" },
+    { label: "Upcoming visits", value: upcoming.length, icon: "▣", tone: "cyan" },
+    { label: "Assessment reviews", value: reviews.filter((r) => r.review?.status !== "completed").length, icon: "✚", tone: "lime" },
+  ];
+  return <div className="cl-stack"><section className="cl-card cl-welcome"><div><p className="cl-eyebrow">Clinician workspace</p><h2>Welcome, {user.profile?.type === "clinician" ? user.profile.displayName : user.name}</h2><p>Here is your current clinic activity.</p></div><Link className="cl-button cl-button-primary" href="/clinician/appointments">Review requests{pending.length ? ` · ${pending.length}` : ""}</Link></section><ErrorMessage>{error}</ErrorMessage>{loading ? <Loading /> : <><div className="cl-stat-grid">{metrics.map((metric) => <article className={`cl-stat cl-stat-${metric.tone}`} key={metric.label}><span className="cl-stat-icon" aria-hidden="true">{metric.icon}</span><div className="cl-stat-copy"><strong>{metric.value}</strong><span>{metric.label}</span></div></article>)}</div><div className="cl-dashboard-grid"><section className="cl-card cl-dashboard-card"><div className="cl-dashboard-card-heading"><div><p className="cl-eyebrow">Your schedule</p><h3>Upcoming appointments</h3></div><Link href="/clinician/appointments">View all</Link></div>{upcoming.slice(0, 5).map((a) => <Link className="cl-dashboard-appointment" href="/clinician/appointments" key={a.id}><span className="cl-dashboard-date">{new Date(a.startAt).toLocaleDateString([], { day: "2-digit", month: "short", timeZone: a.timezone })}</span><span><strong>{a.otherPartyName}</strong><small>{new Date(a.startAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: a.timezone })} · {a.type === "online" ? "Online" : "At clinic"}</small></span><span className="cl-dashboard-arrow">›</span></Link>)}{upcoming.length === 0 ? <p className="cl-empty">No upcoming visits yet. Accepted appointments will appear here.</p> : null}</section><section className="cl-card cl-dashboard-card"><div className="cl-dashboard-card-heading"><div><p className="cl-eyebrow">Patient care</p><h3>Recently shared assessments</h3></div><Link href="/clinician/assessment-reviews">View reviews</Link></div>{reviews.slice(0, 5).map((r) => <Link className="cl-dashboard-review" href="/clinician/assessment-reviews" key={r.id}><span className="cl-review-dot" /><span><strong>{r.patientName}</strong><small>{r.symptoms.primary}</small></span><span className="cl-dashboard-arrow">›</span></Link>)}{reviews.length === 0 ? <p className="cl-empty">Patient reports appear here only after they share them with you.</p> : null}</section></div></>}</div>;
+}
+
+function ClinicianPatients() {
+  const [items, setItems] = useState<PatientItem[]>([]); const [query, setQuery] = useState(""); const [selected, setSelected] = useState<PatientDetail | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => { setLoading(true); try { setItems(await api<PatientItem[]>(`/api/v1/clinician/patients?q=${encodeURIComponent(query)}`)); } catch (e) { setError(e instanceof Error ? e.message : "Patients could not load."); } finally { setLoading(false); } }, [query]);
+  useEffect(() => { void load(); }, [load]);
+  async function open(id: string) { setError(""); try { setSelected(await api<PatientDetail>(`/api/v1/clinician/patients/${id}`)); } catch (e) { setError(e instanceof Error ? e.message : "Patient details could not load."); } }
+  const contextLabels: Record<string, string> = { conditions: "Conditions", medications: "Medications", allergies: "Allergies", surgeries: "Surgeries", familyHistory: "Family history" };
+  const context = selected?.profile?.medicalContext;
+  return <div className="cl-stack"><section className="cl-page-intro"><div><p className="cl-eyebrow">Your care relationships</p><h2>Connected patients</h2><p>Patient details and files appear only when they have explicitly shared them.</p></div></section><label className="cl-field cl-patient-search">Search by patient name or ID<input value={query} onChange={(e) => setQuery(e.target.value)} /></label><ErrorMessage>{error}</ErrorMessage>{loading ? <Loading /> : items.length ? <div className="cl-patient-grid">{items.map((p) => <button className={`cl-patient-card${selected?.id === p.id ? " cl-patient-card-selected" : ""}`} key={p.id} onClick={() => void open(p.id)} type="button"><span className="cl-patient-avatar">{p.name.slice(0, 1).toUpperCase()}</span><span className="cl-patient-card-copy"><strong>{p.name}</strong><small>Connected {new Date(p.connectedAt).toLocaleDateString()}</small><span className="cl-share-chips"><i>{p.profileShared ? "Profile shared" : "Profile private"}</i><i>{p.recordsShared ? "Records shared" : "Records private"}</i></span></span><span className="cl-dashboard-arrow">›</span></button>)}</div> : <p className="cl-empty cl-card">Patients appear here after they have an accepted appointment with you.</p>}{selected ? <section className="cl-card cl-patient-detail"><div className="cl-patient-detail-heading"><span className="cl-patient-avatar cl-patient-avatar-large">{selected.name.slice(0, 1).toUpperCase()}</span><div><p className="cl-eyebrow">Patient overview</p><h3>{selected.name}</h3><p>Access is limited to information the patient chose to share.</p></div></div><div className="cl-patient-detail-grid"><section className="cl-patient-info-panel"><h4>Shared profile</h4>{selected.profileShared && selected.profile ? <><div className="cl-profile-meta"><span><small>Region</small><strong>{selected.profile.region || "Not provided"}</strong></span><span><small>Language</small><strong>{selected.profile.locale || "Not provided"}</strong></span></div><h5>Health context</h5><div className="cl-context-grid">{Object.entries(contextLabels).map(([key, label]) => { const values = context?.[key]; const entries = Array.isArray(values) ? values.filter((value): value is string => typeof value === "string" && Boolean(value.trim())) : []; return <div className="cl-context-item" key={key}><small>{label}</small>{entries.length ? <ul>{entries.map((value, index) => <li key={`${key}-${index}`}>{value}</li>)}</ul> : <span className="cl-muted">None shared</span>}</div>; })}</div></> : <p className="cl-empty">The patient has not shared profile details.</p>}</section><section className="cl-patient-info-panel"><h4>Shared assessment reports</h4>{selected.sharedAssessments.length ? <div className="cl-shared-list">{selected.sharedAssessments.map((report) => <article key={report.id}><span className="cl-review-dot" /><div><strong>{report.symptoms.primary}</strong><small>{report.status.replaceAll("_", " ")}{report.createdAt ? ` · ${new Date(report.createdAt).toLocaleDateString()}` : ""}</small></div></article>)}</div> : <p className="cl-empty">No reports have been shared with you.</p>}<h4 className="cl-record-heading">Shared medical records</h4>{selected.records.length ? <div className="cl-shared-list">{selected.records.map((record) => <article key={record.id}><span className="cl-record-icon">▤</span><div><strong>{record.displayName}</strong><small>Added {new Date(record.createdAt).toLocaleDateString()}</small></div><a href={record.downloadUrl}>Download</a></article>)}</div> : <p className="cl-empty">The patient has not shared medical records.</p>}</section></div></section> : null}</div>;
+}
+
+function ClinicianRecords() {
+  const [records, setRecords] = useState<{ id: string; patientId: string; patientName: string; displayName: string; fileName: string; createdAt: string; downloadUrl: string }[]>([]);
+  const [loading, setLoading] = useState(true); const [error, setError] = useState("");
+  useEffect(() => { void api<typeof records>("/api/v1/clinician/records").then(setRecords).catch((e) => setError(e instanceof Error ? e.message : "Shared medical records could not load.")).finally(() => setLoading(false)); }, []);
+  return <div className="cl-stack"><section className="cl-page-intro"><div><p className="cl-eyebrow">Patient authorized documents</p><h2>Medical records</h2><p>Only records explicitly shared by a connected patient appear here.</p></div></section><ErrorMessage>{error}</ErrorMessage>{loading ? <Loading /> : records.length ? records.map((record) => <article className="cl-card record-row" key={record.id}><div><span className="cl-eyebrow">{record.patientName}</span><h3>{record.displayName}</h3><p>{record.fileName} · {new Date(record.createdAt).toLocaleDateString()}</p></div><a className="cl-button cl-button-primary" href={record.downloadUrl}>Download securely</a></article>) : <section className="cl-card cl-empty"><h3>No shared medical records</h3><p>Records appear after a connected patient enables record sharing in their Appointments page.</p></section>}</div>;
+}
+
+function ClinicianReviews() {
+  const [items, setItems] = useState<ReviewItem[]>([]); const [selected, setSelected] = useState<ReviewItem | null>(null); const [notes, setNotes] = useState(""); const [status, setStatus] = useState<"in_progress" | "completed">("in_progress"); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => { setLoading(true); try { const data = await api<ReviewItem[]>("/api/v1/clinician/assessments"); setItems(data); } catch (e) { setError(e instanceof Error ? e.message : "Assessments could not load."); } finally { setLoading(false); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function open(item: ReviewItem) { setSelected(item); setError(""); try { const detail = await api<{ clinicianReview: { notes: string; status: "in_progress" | "completed" } | null }>(`/api/v1/clinician/assessments/${item.id}`); setNotes(detail.clinicianReview?.notes ?? ""); setStatus(detail.clinicianReview?.status ?? "in_progress"); } catch (e) { setError(e instanceof Error ? e.message : "Report could not load."); } }
+  async function save() { if (!selected) return; setError(""); try { await api(`/api/v1/clinician/assessments/${selected.id}`, { method: "PATCH", body: JSON.stringify({ notes, status }) }); setNotice("Clinical review saved separately from the AI-generated report."); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Review could not be saved."); } }
+  return <div className="cl-stack"><h2>Assessment Reviews</h2><p>These reports are shared by patients. Your clinical review is stored separately from the AI output.</p><ErrorMessage>{error}</ErrorMessage>{notice ? <p role="status">{notice}</p> : null}{loading ? <Loading /> : <div className="portal-two-column"><div className="cl-card">{items.map((item) => <button className="review-list-item" type="button" key={item.id} onClick={() => void open(item)}>{item.patientName} · {item.symptoms.primary} · {item.review?.status ?? "Needs review"}</button>)}{items.length === 0 ? <p>No patients have shared assessments.</p> : null}</div>{selected ? <section className="cl-card"><h3>{selected.patientName} · {selected.symptoms.primary}</h3><p><strong>AI-generated assessment</strong></p><p>{selected.report?.summary ?? "No report summary available."}</p><p>Urgency: {selected.report?.urgency ?? "not available"}</p><p>{selected.report?.urgencyReason}</p><h4>Recommendations</h4><ul>{selected.report?.recommendations?.map((r) => <li key={r}>{r}</li>)}</ul><label>Independent clinical notes<textarea maxLength={5000} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><label>Review status<select value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="in_progress">In progress</option><option value="completed">Completed</option></select></label><button onClick={() => void save()} type="button">Save review</button></section> : <p>Select a shared report to review.</p>}</div>}</div>;
+}
+
+function ClinicianAppointments() {
+  const [items, setItems] = useState<AppointmentItem[]>([]); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [loading, setLoading] = useState(true); const [propose, setPropose] = useState<Record<string, { date: string; time: string }>>({});
+  const load = useCallback(async () => { setLoading(true); try { setItems(await api<AppointmentItem[]>("/api/v1/appointments")); } catch (e) { setError(e instanceof Error ? e.message : "Appointments could not load."); } finally { setLoading(false); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function action(id: string, actionName: string, extra: object = {}) { setError(""); setNotice(""); try { await api(`/api/v1/appointments/${id}`, { method: "PATCH", body: JSON.stringify({ action: actionName, ...extra }) }); setNotice(actionName === "accept" ? "Appointment accepted. The patient has been notified." : actionName === "reject" ? "Appointment request declined." : actionName === "propose" ? "New time sent to the patient for confirmation." : actionName === "complete" ? "Appointment marked complete." : "Appointment cancelled."); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Appointment action failed."); } }
+  function proposeTime(appointment: AppointmentItem) {
+    const value = propose[appointment.id]; if (!value?.date || !value.time) return;
+    const start = appointmentLocalToUtc(value.date, value.time, appointment.timezone);
+    const end = new Date(start.getTime() + (new Date(appointment.endAt).getTime() - new Date(appointment.startAt).getTime()));
+    void action(appointment.id, "propose", { startAt: start.toISOString(), endAt: end.toISOString() });
+  }
+  const pendingCount = items.filter((item) => item.status === "pending").length;
+  return <div className="cl-stack cl-appointments-page"><section className="cl-page-intro"><div><p className="cl-eyebrow">Schedule and requests</p><h2>Appointments</h2><p>Review requests, confirm a time, and keep patients informed.</p></div>{pendingCount ? <span className="cl-appointment-count">{pendingCount} waiting for review</span> : null}</section><p className="cl-appointment-help">Online appointments create a Google Calendar event and Meet link when you accept. Offline visits can be accepted without Calendar.</p><ErrorMessage>{error}</ErrorMessage>{notice ? <p className="cl-inline-success" role="status">{notice}</p> : null}{loading ? <Loading /> : items.length === 0 ? <section className="cl-card cl-appointments-empty"><span aria-hidden="true">▣</span><h3>No appointments yet</h3><p>New patient requests will appear here. Set your weekly hours in Settings so patients can choose a time.</p><Link className="cl-button cl-button-primary" href="/clinician/settings">Manage availability</Link></section> : <div className="cl-appointments-list">{items.map((a) => <article className="cl-card cl-appointment-card" key={a.id}><header className="cl-appointment-heading"><div className="cl-appointment-patient"><span className="cl-patient-avatar">{a.otherPartyName.slice(0, 1).toUpperCase() || "P"}</span><div><p className="cl-eyebrow">{a.type === "online" ? "Online consultation" : "Clinic visit"}</p><h3>{a.otherPartyName}</h3></div></div><span className={`cl-appointment-status cl-appointment-status-${a.status}`}>{a.status.replaceAll("_", " ")}</span></header><div className="cl-appointment-summary"><div><span className="cl-appointment-summary-icon">◷</span><div><strong>{new Date(a.startAt).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", timeZone: a.timezone })}</strong><span>{new Date(a.startAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: a.timezone })} – {new Date(a.endAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: a.timezone })} · {a.timezone}</span></div></div><div><span className="cl-appointment-summary-icon">✚</span><div><strong>Reason for visit</strong><span>{a.reason}</span></div></div></div>{a.rejectionReason ? <p className="cl-appointment-note">Response: {a.rejectionReason}</p> : null}{a.clinicAddress && a.type === "offline" ? <p className="cl-appointment-location">Clinic location · {a.clinicAddress}</p> : null}{a.meetUrl ? <a className="cl-button cl-button-meet" href={a.meetUrl} target="_blank" rel="noreferrer">Join Google Meet <span aria-hidden="true">↗</span></a> : null}
+      {a.status === "pending" ? <div className="cl-appointment-actions"><p>Choose how to respond to this request.</p><div><button className="cl-button cl-button-primary" onClick={() => void action(a.id, "accept")}>Accept request</button><button className="cl-button cl-button-danger" onClick={() => void action(a.id, "reject", { reason: "The requested time is unavailable." })}>Decline</button></div></div> : null}
+      {a.status === "accepted" ? <div className="cl-appointment-actions"><p>Appointment confirmed. You can message the patient or manage the visit.</p><div className="cl-appointment-primary-actions"><Link className="cl-button cl-button-outline" href={`/clinician/messages?appointmentId=${a.id}`}>Message patient</Link><button className="cl-button cl-button-outline" onClick={() => setPropose((current) => { const next = { ...current }; if (next[a.id]) delete next[a.id]; else next[a.id] = { date: "", time: "" }; return next; })}>{propose[a.id] ? "Close time suggestion" : "Suggest another time"}</button>{new Date(a.endAt) <= new Date() ? <button className="cl-button cl-button-primary" onClick={() => void action(a.id, "complete")}>Mark complete</button> : null}<button className="cl-button cl-button-danger-quiet" onClick={() => void action(a.id, "cancel")}>Cancel visit</button></div>{propose[a.id] ? <div className="cl-reschedule-form"><div><strong>Suggest a new appointment time</strong><span>The patient must accept before the appointment changes.</span></div><label>Date<input type="date" min={new Date().toISOString().slice(0, 10)} value={propose[a.id].date} onChange={(e) => setPropose((current) => ({ ...current, [a.id]: { ...current[a.id], date: e.target.value } }))} /></label><label>Start time ({a.timezone})<input type="time" value={propose[a.id].time} onChange={(e) => setPropose((current) => ({ ...current, [a.id]: { ...current[a.id], time: e.target.value } }))} /></label><button className="cl-button cl-button-primary" disabled={!propose[a.id].date || !propose[a.id].time} onClick={() => proposeTime(a)}>Send time suggestion</button></div> : null}</div> : null}
+      {a.status === "reschedule_requested" ? <div className="cl-appointment-waiting"><span aria-hidden="true">◷</span><p><strong>Waiting for patient confirmation</strong><small>Suggested time: {a.proposedStartAt ? new Date(a.proposedStartAt).toLocaleString([], { timeZone: a.timezone }) : "See appointment details"}</small></p></div> : null}</article>)}</div>}</div>;
+}
+
+function ClinicianSettings({ user, onNotice }: { user: CurrentUser; onNotice: (message: string) => void }) {
+  const profile = user.profile?.type === "clinician" ? user.profile : null;
+  const [form, setForm] = useState({ displayName: profile?.displayName ?? "", qualification: profile?.qualification ?? "", specialty: profile?.specialty ?? "", clinicName: profile?.clinicName ?? "", clinicAddress: profile?.clinicAddress ?? "", contactPhone: profile?.contactPhone ?? "", experienceYears: String(profile?.experienceYears ?? ""), bio: profile?.bio ?? "", feeMinor: String(profile?.feeMinor ?? ""), currency: profile?.currency ?? "INR" });
+  const [calendar, setCalendar] = useState(false); const [error, setError] = useState(""); const [saving, setSaving] = useState(false);
+  const [consultationTypes, setConsultationTypes] = useState<("online" | "offline")[]>(profile?.consultationTypes ?? ["online", "offline"]);
+  useEffect(() => { void api<{ connected: boolean }>("/api/v1/me/calendar").then((v) => setCalendar(v.connected)).catch((e) => setError(e instanceof Error ? e.message : "Calendar status unavailable.")); }, []);
+  async function save(event: FormEvent) { event.preventDefault(); setSaving(true); setError(""); try { const payload: ClinicianProfileUpdate = { displayName: form.displayName, qualification: form.qualification, specialty: form.specialty, clinicName: form.clinicName, clinicAddress: form.clinicAddress, contactPhone: form.contactPhone, experienceYears: form.experienceYears ? Number(form.experienceYears) : undefined, bio: form.bio, feeMinor: form.feeMinor ? Number(form.feeMinor) : undefined, currency: form.currency, consultationTypes }; await api("/api/v1/me/clinician-profile", { method: "PATCH", body: JSON.stringify(payload) }); onNotice("Clinician profile saved."); } catch (e) { setError(e instanceof Error ? e.message : "Profile could not be saved."); } finally { setSaving(false); } }
+  async function disconnect() { try { await api("/api/v1/me/calendar", { method: "DELETE" }); setCalendar(false); } catch (e) { setError(e instanceof Error ? e.message : "Calendar could not be disconnected."); } }
+  const labels: Record<keyof typeof form, string> = { displayName: "Display name", qualification: "Qualification", specialty: "Specialty", clinicName: "Clinic name", clinicAddress: "Clinic address", contactPhone: "Contact phone", experienceYears: "Years of experience", bio: "Professional bio", feeMinor: "Consultation fee (minor currency units)", currency: "Currency" };
+  return <div className="cl-stack cl-settings-page"><section className="cl-page-intro"><div><p className="cl-eyebrow">Your professional profile</p><h2>{profile?.verificationStatus === "approved" ? "Profile and settings" : "Verification status"}</h2><p>Keep your details and published appointment times up to date.</p></div><span className={`cl-badge ${profile?.verificationStatus === "approved" ? "cl-badge-good" : "cl-badge-warning"}`}>{profile?.verificationStatus ?? "unknown"}</span></section><ErrorMessage>{error}</ErrorMessage><form className="cl-card cl-settings-card" onSubmit={(e) => void save(e)}><div><p className="cl-eyebrow">Public clinician profile</p><h3>Professional details</h3><p className="cl-settings-description">Patients see these details when they browse approved clinicians.</p></div><div className="cl-form-grid">{Object.entries(form).map(([key, value]) => { const field = key as keyof typeof form; const wide = field === "bio" || field === "clinicAddress"; return <label className={`cl-field${wide ? " cl-field-wide" : ""}`} key={key}>{labels[field]}{wide ? <textarea value={value} onChange={(e) => setForm((p) => ({ ...p, [field]: e.target.value }))} /> : <input aria-label={labels[field]} type={field === "experienceYears" || field === "feeMinor" ? "number" : "text"} min={field === "experienceYears" || field === "feeMinor" ? 0 : undefined} value={value} onChange={(e) => setForm((p) => ({ ...p, [field]: e.target.value }))} />}</label>; })}</div><fieldset className="cl-consultation-types"><legend>Consultation types</legend><p>Choose the kinds of appointments patients may request.</p>{(["online", "offline"] as const).map((value) => <label key={value}><input type="checkbox" checked={consultationTypes.includes(value)} onChange={(e) => setConsultationTypes((current) => e.target.checked ? [...current, value] : current.filter((type) => type !== value))} />{value === "online" ? "Online consultation" : "At the clinic"}</label>)}</fieldset><div className="cl-form-actions"><button className="cl-button cl-button-primary" disabled={saving || consultationTypes.length === 0}>{saving ? "Saving…" : "Save profile"}</button></div></form><section className="cl-card cl-calendar-card"><div><p className="cl-eyebrow">Scheduling connection</p><h3>Google Calendar</h3><p>{calendar ? "Connected. Online appointments can create Calendar events and Meet links." : "Connect your calendar to accept online appointments and generate Meet links."}</p></div>{calendar ? <button className="cl-button" onClick={() => void disconnect()}>Disconnect calendar</button> : <a className="cl-button cl-button-primary" href="/api/v1/calendar/connect">Connect Google Calendar</a>}</section><AvailabilityEditor availability={profile?.weeklyAvailability ?? []} onNotice={onNotice} /></div>;
+}
+
+function AvailabilityEditor({ availability, onNotice }: { availability: WeeklyAvailability[]; onNotice: (message: string) => void }) {
+  const [slots, setSlots] = useState(availability);
+  const [weekday, setWeekday] = useState(1); const [startTime, setStartTime] = useState("09:00"); const [endTime, setEndTime] = useState("17:00"); const [timezone, setTimezone] = useState("Asia/Kolkata"); const [duration, setDuration] = useState(30); const [error, setError] = useState("");
+  async function add() { const next = [...slots.filter((a) => a.weekday !== weekday), { weekday, startTime, endTime, timezone, slotDurationMinutes: duration }]; try { await api("/api/v1/me/clinician-profile", { method: "PATCH", body: JSON.stringify({ weeklyAvailability: next }) }); setSlots(next); onNotice("Availability updated."); } catch (e) { setError(e instanceof Error ? e.message : "Availability could not be saved."); } }
+  return <section className="cl-card cl-availability-card"><div><p className="cl-eyebrow">Patient booking times</p><h3>Weekly availability</h3><p className="cl-settings-description">Patients can select only future, unbooked times within these hours.</p></div>{slots.length ? <ul className="cl-availability-list">{slots.map((a) => <li key={`${a.weekday}-${a.startTime}`}><strong>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][a.weekday]}</strong><span>{a.startTime}–{a.endTime}</span><small>{a.timezone} · {a.slotDurationMinutes} minutes each</small></li>)}</ul> : <p className="cl-empty cl-availability-empty">No hours published yet. Patients cannot request times until you add your schedule.</p>}<div className="cl-availability-editor"><label className="cl-field">Day<select aria-label="Weekday" value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => <option value={i} key={d}>{d}</option>)}</select></label><label className="cl-field">Start time<input aria-label="Start time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} /></label><label className="cl-field">End time<input aria-label="End time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} /></label><label className="cl-field">Time zone<input aria-label="Time zone" value={timezone} onChange={(e) => setTimezone(e.target.value)} /></label><label className="cl-field">Appointment length<select aria-label="Slot duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}><option value={15}>15 minutes</option><option value={30}>30 minutes</option><option value={45}>45 minutes</option><option value={60}>60 minutes</option></select></label><button className="cl-button cl-button-primary" onClick={() => void add()} type="button">Publish hours</button></div><ErrorMessage>{error}</ErrorMessage></section>;
 }

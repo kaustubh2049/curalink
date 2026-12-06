@@ -22,6 +22,7 @@ interface IApprovalMetadata {
   checkedAt?: Date;
   decision?: "approved" | "rejected" | "suspended";
   reasonCode?: string;
+  rejectionReason?: string;
   credentialExpiresAt?: Date;
 }
 
@@ -29,7 +30,12 @@ export interface IClinicianProfile {
   userId: Types.ObjectId;
   completionStatus: "incomplete" | "complete";
   displayName: string;
+  qualification?: string;
   specialty: string;
+  clinicName?: string;
+  clinicAddress?: string;
+  contactPhone?: string;
+  consultationTypes: ("online" | "offline")[];
 
   licenseType: string;
   licenseNumber: string;
@@ -95,6 +101,7 @@ const ApprovalMetadataSchema = new Schema<IApprovalMetadata>(
       enum: ["approved", "rejected", "suspended"],
     },
     reasonCode: String,
+    rejectionReason: { type: String, maxlength: 1000 },
     credentialExpiresAt: Date,
   },
   { _id: false },
@@ -122,11 +129,18 @@ const ClinicianProfileSchema = new Schema<IClinicianProfile>(
       maxlength: 100,
     },
 
+    qualification: { type: String, trim: true, maxlength: 200 },
+
     specialty: {
       type: String,
       required: true,
       trim: true,
     },
+
+    clinicName: { type: String, trim: true, maxlength: 200 },
+    clinicAddress: { type: String, trim: true, maxlength: 500 },
+    contactPhone: { type: String, trim: true, maxlength: 40 },
+    consultationTypes: { type: [String], enum: ["online", "offline"], default: ["online", "offline"] },
 
     licenseType: {
       type: String,

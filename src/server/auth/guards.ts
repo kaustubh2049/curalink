@@ -36,8 +36,11 @@ export async function requireRole(
   return user as AuthUser;
 }
 
-export async function requireApprovedClinician(): Promise<AuthUser> {
-  const user = await requireRole(["clinician"]);
+export async function requireApprovedClinician(existingUser?: AuthUser): Promise<AuthUser> {
+  const user = existingUser ?? await requireRole(["clinician"]);
+  if (user.role !== "clinician" || user.onboardingStatus !== "complete") {
+    throw new AppError("FORBIDDEN", "Approved clinician access is required.", 403);
+  }
   const ClinicianProfile =
     (await import("@/server/models/ClinicianProfile")).default;
   const profile = await ClinicianProfile.findOne({

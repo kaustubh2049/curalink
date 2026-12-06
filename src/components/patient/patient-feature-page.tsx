@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MedicineAnalyzer } from "@/components/patient/medicine-analyzer";
+import { ClinicianDirectory, PatientAppointments, PatientMedicalRecords, PatientMessages, PatientNotifications, PatientSupport, PatientSettings } from "@/components/patient/portal-workflows";
 
 export type PatientFeature =
   | "diagnosis-history"
@@ -8,6 +9,7 @@ export type PatientFeature =
   | "appointments"
   | "medical-records"
   | "messages"
+  | "notifications"
   | "support"
   | "settings";
 
@@ -51,6 +53,11 @@ const featureDetails: Record<
       "Messages with clinicians are not connected in this version of CuraLink.",
     missing: "There is no messaging API available yet.",
   },
+  notifications: {
+    title: "Notifications",
+    description: "Updates about appointments, messages, and assessment sharing.",
+    missing: "Notifications are loading from your account.",
+  },
   support: {
     title: "Support",
     description:
@@ -73,6 +80,13 @@ export function PatientFeaturePage({ feature }: { feature: PatientFeature }) {
   if (feature === "medicine-analyzer") {
     return <MedicineAnalyzer />;
   }
+  if (feature === "find-doctors") return <ClinicianDirectory />;
+  if (feature === "appointments") return <PatientAppointments />;
+  if (feature === "medical-records") return <PatientMedicalRecords />;
+  if (feature === "messages") return <PatientMessages />;
+  if (feature === "notifications") return <PatientNotifications />;
+  if (feature === "support") return <PatientSupport />;
+  if (feature === "settings") return <PatientSettings />;
 
   const details = featureDetails[feature];
 

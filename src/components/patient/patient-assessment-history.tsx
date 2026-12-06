@@ -9,6 +9,37 @@ import {
 } from "@/lib/api";
 import type { AssessmentHistoryItem } from "@/lib/api";
 
+function AssessmentSharing({ assessmentId }: { assessmentId: string }) {
+  const [clinicians, setClinicians] = useState<{ id: string; name: string }[]>([]);
+  const [selected, setSelected] = useState("");
+  const [shared, setShared] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      fetch("/api/v1/appointments", { cache: "no-store" }).then((r) => r.json()),
+      fetch(`/api/v1/assessments/${assessmentId}/shares`, { cache: "no-store" }).then((r) => r.json()),
+    ]).then(([appointments, shares]) => {
+      if (!active) return;
+      const linked = new Map<string, string>();
+      for (const appointment of appointments.data ?? []) if (["accepted", "completed"].includes(appointment.status)) linked.set(appointment.clinicianId, appointment.otherPartyName);
+      setClinicians([...linked].map(([id, name]) => ({ id, name })));
+      setShared((shares.data ?? []).map((item: { clinicianId: string }) => item.clinicianId));
+    }).catch(() => setMessage("Sharing options could not be loaded."));
+    return () => { active = false; };
+  }, [assessmentId]);
+  async function update(grant: boolean) {
+    if (!selected) return;
+    const response = await fetch(`/api/v1/assessments/${assessmentId}/shares`, { method: grant ? "POST" : "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ clinicianId: selected }) });
+    const body = await response.json();
+    if (!response.ok) { setMessage(body.message ?? "Sharing permission could not be updated."); return; }
+    setShared((current) => grant ? [...new Set([...current, selected])] : current.filter((id) => id !== selected));
+    setMessage(grant ? "Report shared with the selected clinician." : "Report access revoked.");
+  }
+  if (!clinicians.length) return <p className="stitch-caption">An accepted appointment is required before you can share this report.</p>;
+  return <div className="assessment-sharing"><label>Share this report with<select value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">Choose a connected clinician</option>{clinicians.map((clinician) => <option value={clinician.id} key={clinician.id}>{clinician.name}</option>)}</select></label>{selected ? shared.includes(selected) ? <button type="button" onClick={() => void update(false)}>Revoke report access</button> : <button type="button" onClick={() => void update(true)}>Share report</button> : null}{message ? <p role="status">{message}</p> : null}</div>;
+}
+
 function statusLabel(status: AssessmentHistoryItem["status"]): string {
   switch (status) {
     case "pending":
@@ -127,12 +158,8 @@ export function PatientAssessmentHistory() {
           className="assessment-history-list"
         >
           {assessments.map((assessment) => (
-            <Link
-              className="stitch-card assessment-history-item"
-              href={`/assessments/${encodeURIComponent(assessment.assessmentId)}`}
-              key={assessment.assessmentId}
-            >
-              <div className="assessment-history-item-main">
+            <article className="stitch-card assessment-history-item" key={assessment.assessmentId}>
+              <Link className="assessment-history-item-main" href={`/assessments/${encodeURIComponent(assessment.assessmentId)}`}>
                 <p className="stitch-kicker">
                   {new Date(assessment.createdAt).toLocaleString()}
                 </p>
@@ -143,7 +170,7 @@ export function PatientAssessmentHistory() {
                     ? ` · Completed ${new Date(assessment.completedAt).toLocaleString()}`
                     : ""}
                 </p>
-              </div>
+              </Link>
               <div className="assessment-history-item-meta">
                 <span
                   className={`stitch-status stitch-status-${assessment.status}`}
@@ -161,7 +188,8 @@ export function PatientAssessmentHistory() {
                   View report →
                 </span>
               </div>
-            </Link>
+              {assessment.status === "completed" ? <AssessmentSharing assessmentId={assessment.assessmentId} /> : null}
+            </article>
           ))}
         </section>
       ) : null}

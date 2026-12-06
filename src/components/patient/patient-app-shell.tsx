@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import type { CurrentUser } from "@/lib/api";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 export type PatientNavigationPage =
   | "dashboard"
@@ -16,6 +17,7 @@ export type PatientNavigationPage =
   | "appointments"
   | "medical-records"
   | "messages"
+  | "notifications"
   | "support"
   | "profile"
   | "settings";
@@ -69,6 +71,7 @@ const navigationItems: {
     href: "/patient/messages",
     icon: "▱",
   },
+  { key: "notifications", label: "Notifications", href: "/patient/notifications", icon: "♧" },
   {
     key: "support",
     label: "Support",
@@ -135,18 +138,8 @@ function PatientNavigation({
           activePage={activePage}
           item={{
             key: "profile",
-            label: "Profile",
+            label: "Profile & Settings",
             href: "/patient/profile",
-            icon: "♙",
-          }}
-          onNavigate={onNavigate}
-        />
-        <NavigationLink
-          activePage={activePage}
-          item={{
-            key: "settings",
-            label: "Settings",
-            href: "/patient/settings",
             icon: "⚙",
           }}
           onNavigate={onNavigate}
@@ -228,15 +221,7 @@ export function PatientAppShell({
             <h1>{pageTitle}</h1>
           </div>
           <div className="patient-topbar-actions">
-            <button
-              aria-label="Notifications are not available yet"
-              className="patient-notification-button"
-              disabled
-              title="Notifications are not available yet"
-              type="button"
-            >
-              ♧
-            </button>
+            <NotificationBell href="/patient/notifications" />
             <div className="patient-account-chip">
               <span className="patient-avatar" aria-hidden="true">
                 {image ? (

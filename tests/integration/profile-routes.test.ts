@@ -109,6 +109,7 @@ async function createClinicianProfile(userId: mongoose.Types.ObjectId) {
     userId,
     displayName: "Dr. Test User",
     specialty: "General Medicine",
+    qualification: "MBBS",
     licenseType: "Medical License",
     licenseNumber: "MED12345",
     licenseJurisdiction: "Maharashtra",
@@ -792,6 +793,7 @@ describe("Registration", () => {
       postRequest("/api/v1/registration/clinician", {
         displayName: "Dr Test User",
         specialty: "General Medicine",
+        qualification: "MBBS",
         licenseType: "Medical License",
         licenseNumber: "MED12345",
         licenseJurisdiction: "Maharashtra",
