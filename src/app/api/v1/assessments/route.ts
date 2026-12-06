@@ -9,6 +9,7 @@ import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 
 import { readValidatedJson } from "@/server/validation/request";
 import { symptomAssessmentCreateSchema } from "@/server/validation/schemas";
+import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
 
 export async function GET(request: Request) {
   const correlationId = getCorrelationId(request);
@@ -58,7 +59,10 @@ export async function POST(request: Request) {
     // 3. Require consent before persisting a submission.
     const acceptedAt = user.aiProcessingConsentAcceptedAt?.getTime() ?? 0;
     const revokedAt = user.aiProcessingConsentRevokedAt?.getTime() ?? 0;
-    if (acceptedAt <= revokedAt) {
+    if (
+      acceptedAt <= revokedAt ||
+      user.aiProcessingConsentVersion !== AI_PROCESSING_CONSENT_VERSION
+    ) {
       throw new AppError(
         "FORBIDDEN",
         "AI processing consent is required.",

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { assessmentLanguageSchema } from "@/server/assessments/agents/contracts";
+
 const medicalContextUpdateSchema = z
   .object({
     conditions: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
@@ -80,8 +82,8 @@ export const symptomAssessmentCreateSchema = z
       })
       .strict(),
 
-    inputLanguage: z.string().trim().min(2).max(20),
-    preferredLanguage: z.string().trim().min(2).max(20),
+    inputLanguage: assessmentLanguageSchema,
+    preferredLanguage: assessmentLanguageSchema,
   })
   .strict();
 export const aiProcessingConsentSchema = z.discriminatedUnion("accepted", [

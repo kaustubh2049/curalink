@@ -102,6 +102,48 @@ export function AssessmentReport({
             )}
           </section>
 
+          {report.researchStatus ? (
+            <section className="stitch-card assessment-research-card">
+              <h2>Related PubMed research</h2>
+              <p className="stitch-body">
+                {report.researchStatus === "skipped"
+                  ? "Literature retrieval was skipped because the risk assessment called for urgent attention."
+                  : report.researchStatus === "unavailable"
+                    ? "PubMed research could not be retrieved for this assessment."
+                    : report.researchStatus === "empty"
+                      ? "No relevant PubMed records were found for the symptom concepts."
+                      : "These articles provide general context. They do not establish a diagnosis for you."}
+              </p>
+              {report.researchSources?.length ? (
+                <div className="assessment-research-list">
+                  {report.researchSources.map((source) => (
+                  <article className="assessment-research-item" key={source.pmid}>
+                    <h3 className="report-copy">{source.title}</h3>
+                    <p className="report-copy">
+                      {[source.authors.slice(0, 3).join(", "), source.journal, source.publicationDate]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <p className="report-copy">{source.relevanceSummary}</p>
+                    <p className="report-copy">
+                      PMID {source.pmid}{source.doi ? ` · DOI ${source.doi}` : ""}
+                    </p>
+                    <a href={source.url} rel="noreferrer" target="_blank">
+                      Open PubMed record
+                    </a>
+                    {source.abstract ? (
+                      <details>
+                        <summary>Abstract from PubMed</summary>
+                        <p className="report-copy">{source.abstract}</p>
+                      </details>
+                    ) : null}
+                  </article>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           <section className="stitch-card">
             <h2>Your submitted symptoms</h2>
             <dl className="assessment-symptom-details">

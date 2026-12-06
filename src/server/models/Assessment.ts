@@ -1,5 +1,7 @@
 import mongoose, { Model, Schema, Types } from "mongoose";
 
+import type { AgentRun } from "@/server/assessments/agents/contracts";
+
 export type AssessmentStatus =
   | "pending"
   | "processing"
@@ -17,6 +19,18 @@ export interface IAssessmentReport {
   warningSigns: string[];
   recommendations: string[];
   disclaimer: string;
+  researchStatus?: "available" | "empty" | "unavailable" | "skipped";
+  researchSources?: {
+    title: string;
+    authors: string[];
+    journal: string;
+    publicationDate: string;
+    pmid: string;
+    doi: string | null;
+    url: string;
+    abstract: string;
+    relevanceSummary: string;
+  }[];
 }
 
 export interface IAssessment {
@@ -34,8 +48,9 @@ export interface IAssessment {
 
   inputLanguage: string;
   preferredLanguage: string;
-  aiProvider?: "groq" | "ollama";
+  aiProvider?: "groq" | "gemini" | "ollama";
   aiModel?: string;
+  agentRuns?: AgentRun[];
 
   status: AssessmentStatus;
   attempts: number;
@@ -59,12 +74,16 @@ const AssessmentSchema = new Schema<IAssessment>(
     },
     aiProvider: {
       type: String,
-      enum: ["groq", "ollama"],
+      enum: ["groq", "gemini", "ollama"],
     },
 
     aiModel: {
       type: String,
       trim: true,
+    },
+    agentRuns: {
+      type: [Schema.Types.Mixed],
+      default: undefined,
     },
 
     symptoms: {

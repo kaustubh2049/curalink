@@ -70,6 +70,18 @@ async function createAssessment(
             warningSigns: [],
             recommendations: [],
             disclaimer: "For information only.",
+            researchStatus: "available",
+            researchSources: [{
+              title: "Retrieved research source",
+              authors: ["A. Author"],
+              journal: "Example Journal",
+              publicationDate: "2024",
+              pmid: "123456",
+              doi: null,
+              url: "https://pubmed.ncbi.nlm.nih.gov/123456/",
+              abstract: "Synthetic test abstract.",
+              relevanceSummary: "General background only.",
+            }],
           },
         }
       : {}),
@@ -189,6 +201,11 @@ describe("GET /api/v1/assessments/[assessmentId]", () => {
       summary: "Completed report",
       urgency: "routine",
       disclaimer: "For information only.",
+      researchStatus: "available",
+      researchSources: [expect.objectContaining({
+        pmid: "123456",
+        url: "https://pubmed.ncbi.nlm.nih.gov/123456/",
+      })],
     });
   });
 });

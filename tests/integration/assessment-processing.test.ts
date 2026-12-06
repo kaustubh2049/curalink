@@ -13,6 +13,7 @@ vi.mock("@/server/ai/ai-provider", () => ({
 import { processPendingAssessment } from "@/server/assessments/process-assessment";
 import Assessment from "@/server/models/Assessment";
 import User from "@/server/models/User";
+import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
 
 let mongo: MongoMemoryServer;
 
@@ -38,6 +39,13 @@ beforeEach(async () => {
     report: generatedReport,
     provider: "groq",
     model: "test-model",
+  agentRuns: [
+    { stage: "bhasha", provider: "groq", model: "test-model", status: "completed" },
+    { stage: "lakshan", provider: "groq", model: "test-model", status: "completed" },
+    { stage: "suraksha", provider: "groq", model: "test-model", status: "completed" },
+    { stage: "shodh", provider: "groq", model: "test-model", status: "completed" },
+    { stage: "nidan", provider: "groq", model: "test-model", status: "completed" },
+  ],
   });
 });
 
@@ -55,7 +63,7 @@ async function createPendingAssessment() {
     role: "patient",
     onboardingStatus: "complete",
     status: "active",
-    aiProcessingConsentVersion: "v1",
+    aiProcessingConsentVersion: AI_PROCESSING_CONSENT_VERSION,
     aiProcessingConsentAcceptedAt: acceptedAt,
   });
   const assessment = await Assessment.create({
@@ -88,6 +96,9 @@ describe("automatic assessment processing", () => {
     expect(saved?.status).toBe("completed");
     expect(saved?.attempts).toBe(1);
     expect(saved?.result?.summary).toBe(generatedReport.summary);
+    expect(saved?.aiProvider).toBe("groq");
+    expect(saved?.aiModel).toBe("test-model");
+    expect(saved?.agentRuns).toHaveLength(5);
     expect(saved?.completedAt).toBeInstanceOf(Date);
   });
 

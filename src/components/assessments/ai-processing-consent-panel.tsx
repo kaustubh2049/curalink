@@ -25,11 +25,13 @@ export function AiProcessingConsentPanel({
         </span>
       </div>
       <p className="stitch-body">
-        If enabled, your submitted symptoms and saved medical context are sent
-        to Groq, or to the local Ollama fallback if Groq is unavailable, to
-        create an informational report. The report is not a diagnosis or a
-        replacement for professional or emergency care. You can revoke consent
-        at any time; revoking may not stop processing that is already underway.
+        If enabled, your submitted symptoms and a limited portion of your saved
+        medical context may be sent to Groq or, if needed, Google Gemini to
+        create an informational report. Symptom concepts may also be searched
+        with NCBI PubMed; retrieved public article text may be processed by the
+        selected AI provider. The report is not a diagnosis or a replacement
+        for professional or emergency care. You can revoke consent at any time;
+        revoking may not stop processing that is already underway.
       </p>
       {error ? (
         <p className="patient-inline-error" role="alert">

@@ -7,6 +7,8 @@ import PatientProfile from "@/server/models/PatientProfile";
 import { generateAssessmentWithFallback } from "@/server/ai/ai-provider";
 import { logAssessmentOperation } from "@/server/ai/assessment-logger";
 import { reportSchema } from "@/server/ai/assessment-report";
+import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
+import { isZodError, logZodDiagnostics } from "@/server/assessments/diagnostics";
 
 const SAFE_FAILURE_MESSAGE =
   "We couldn't complete this assessment. Please try again later or start a new assessment.";
@@ -107,7 +109,11 @@ export async function processAssessment(
     const acceptedAt = user.aiProcessingConsentAcceptedAt?.getTime() ?? 0;
     const revokedAt = user.aiProcessingConsentRevokedAt?.getTime() ?? 0;
 
-    if (!acceptedAt || acceptedAt <= revokedAt) {
+    if (
+      !acceptedAt ||
+      acceptedAt <= revokedAt ||
+      user.aiProcessingConsentVersion !== AI_PROCESSING_CONSENT_VERSION
+    ) {
       throw new Error("AI processing consent is missing or revoked.");
     }
     logAssessmentOperation(
@@ -147,6 +153,7 @@ export async function processAssessment(
     );
     const validation = reportSchema.safeParse(generated.report);
     if (!validation.success) {
+      logZodDiagnostics(validation.error, "final report validation", "AssessmentReport", assessmentId, generated.report);
       throw new Error("AI provider returned an invalid report.");
     }
     logAssessmentOperation(
@@ -167,6 +174,7 @@ export async function processAssessment(
           result: validation.data,
           aiProvider: generated.provider,
           aiModel: generated.model,
+          agentRuns: generated.agentRuns,
           completedAt: new Date(),
           lockedAt: null,
           lastError: null,
@@ -192,6 +200,9 @@ export async function processAssessment(
   } catch (error) {
     // Avoid logging provider/database messages that could include sensitive data.
     const errorType = error instanceof Error ? error.name : "UnknownError";
+    if (isZodError(error)) {
+      logZodDiagnostics(error, stage, "assessment processing", assessmentId);
+    }
     try {
       const update = await markFailed(assessment._id, lockTime);
       if (update.modifiedCount === 0) {

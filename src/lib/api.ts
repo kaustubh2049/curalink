@@ -1,3 +1,5 @@
+import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
+
 export type UserRole =
   | "unassigned"
   | "patient"
@@ -96,6 +98,18 @@ export interface AssessmentReport {
   warningSigns: string[];
   recommendations: string[];
   disclaimer: string;
+  researchStatus?: "available" | "empty" | "unavailable" | "skipped";
+  researchSources?: {
+    title: string;
+    authors: string[];
+    journal: string;
+    publicationDate: string;
+    pmid: string;
+    doi: string | null;
+    url: string;
+    abstract: string;
+    relevanceSummary: string;
+  }[];
 }
 
 export interface AssessmentRecord {
@@ -227,7 +241,27 @@ function isAssessmentReport(value: unknown): value is AssessmentReport {
     typeof value.urgencyReason === "string" &&
     isStringArray(value.warningSigns) &&
     isStringArray(value.recommendations) &&
-    typeof value.disclaimer === "string"
+    typeof value.disclaimer === "string" &&
+    (value.researchStatus === undefined ||
+      value.researchStatus === "available" ||
+      value.researchStatus === "empty" ||
+      value.researchStatus === "unavailable" ||
+      value.researchStatus === "skipped") &&
+    (value.researchSources === undefined ||
+      (Array.isArray(value.researchSources) &&
+        value.researchSources.every(
+          (source) =>
+            isRecord(source) &&
+            typeof source.title === "string" &&
+            isStringArray(source.authors) &&
+            typeof source.journal === "string" &&
+            typeof source.publicationDate === "string" &&
+            typeof source.pmid === "string" &&
+            (source.doi === null || typeof source.doi === "string") &&
+            typeof source.url === "string" &&
+            typeof source.abstract === "string" &&
+            typeof source.relevanceSummary === "string",
+        )))
   );
 }
 
@@ -447,7 +481,7 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return data;
 }
 
-export const AI_PROCESSING_CONSENT_VERSION = "v1";
+export { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
 
 export async function updateAiProcessingConsent(
   accepted: boolean,

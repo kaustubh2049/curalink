@@ -43,6 +43,7 @@ import Assessment from "@/server/models/Assessment";
 import User from "@/server/models/User";
 import PatientProfile from "@/server/models/PatientProfile";
 import ClinicianProfile from "@/server/models/ClinicianProfile";
+import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
 
 let mongo: MongoMemoryServer;
 
@@ -620,7 +621,7 @@ describe("GET /api/v1/me", () => {
   it("reports the patient's current AI processing consent", async () => {
     const user = await createUser("patient");
     const acceptedAt = new Date();
-    user.aiProcessingConsentVersion = "v1";
+    user.aiProcessingConsentVersion = AI_PROCESSING_CONSENT_VERSION;
     user.aiProcessingConsentAcceptedAt = acceptedAt;
     await user.save();
     mocks.requireUser.mockResolvedValue(user);
@@ -632,7 +633,7 @@ describe("GET /api/v1/me", () => {
 
     expect(body.data.aiProcessingConsent).toEqual({
       accepted: true,
-      version: "v1",
+      version: AI_PROCESSING_CONSENT_VERSION,
     });
 
     user.aiProcessingConsentRevokedAt = new Date(acceptedAt.getTime() + 1);
@@ -642,6 +643,23 @@ describe("GET /api/v1/me", () => {
     );
     const revokedBody = await responseBody(revokedResponse);
     expect(revokedBody.data.aiProcessingConsent.accepted).toBe(false);
+  });
+
+  it("requires renewed consent when the assessment provider scope changes", async () => {
+    const user = await createUser("patient");
+    user.aiProcessingConsentVersion = "v1";
+    user.aiProcessingConsentAcceptedAt = new Date();
+    await user.save();
+    mocks.requireUser.mockResolvedValue(user);
+
+    const response = await getCurrentUser(new Request("http://localhost/api/v1/me"));
+    const body = await responseBody(response);
+
+    expect(response.status).toBe(200);
+    expect(body.data.aiProcessingConsent).toEqual({
+      accepted: false,
+      version: "v1",
+    });
   });
 
   it("calculates clinician completion for legacy profiles without the field", async () => {
@@ -694,7 +712,7 @@ describe("GET /api/v1/me", () => {
 
       it("creates an assessment for a patient with current consent", async () => {
         const user = await createUser("patient");
-        user.aiProcessingConsentVersion = "v1";
+        user.aiProcessingConsentVersion = AI_PROCESSING_CONSENT_VERSION;
         user.aiProcessingConsentAcceptedAt = new Date();
         await user.save();
         mocks.requireRole.mockResolvedValue(user);

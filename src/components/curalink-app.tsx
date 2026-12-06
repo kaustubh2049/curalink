@@ -25,6 +25,7 @@ import { PatientAppShell } from "@/components/patient/patient-app-shell";
 import type { PatientNavigationPage } from "@/components/patient/patient-app-shell";
 import { PatientAssessmentHistory } from "@/components/patient/patient-assessment-history";
 import { PatientDashboard } from "@/components/patient/patient-dashboard";
+import { ClinicianWorkspace } from "@/components/clinician/clinician-workspace";
 import {
   getPatientFeatureTitle,
   PatientFeaturePage,
@@ -570,7 +571,7 @@ function ClinicianDashboard({
     <section className="dashboard">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Clinician dashboard</p>
+          <p className="eyebrow">Professional profile</p>
           <h1>Welcome, {profile.displayName || user.name}</h1>
           <p className="lead">Manage your professional profile.</p>
         </div>
@@ -589,9 +590,14 @@ function ClinicianDashboard({
               statuses.
             </p>
           </div>
-          <button className="button button-secondary" onClick={onEdit} type="button">
-            Edit profile
-          </button>
+          <div className="form-actions">
+            <Link className="button button-primary" href="/clinician/dashboard">
+              Open clinician workspace
+            </Link>
+            <button className="button button-secondary" onClick={onEdit} type="button">
+              Edit profile
+            </button>
+          </div>
         </div>
         <dl className="details-grid">
           <Detail label="Display name" value={profile.displayName} />
@@ -1282,6 +1288,7 @@ function MissingProfile({ role }: { role: ProductRole }) {
 
 type CuraLinkAppView =
   | "dashboard"
+  | "clinician-section"
   | "assessment-form"
   | "assessment-result"
   | "patient-feature"
@@ -1291,10 +1298,22 @@ export default function CuraLinkApp({
   view = "dashboard",
   assessmentId = "",
   feature,
+  clinicianSection = "dashboard",
 }: {
   view?: CuraLinkAppView;
   assessmentId?: string;
   feature?: PatientFeature;
+  clinicianSection?:
+    | "dashboard"
+    | "patients"
+    | "patient-profile"
+    | "assessment-reviews"
+    | "messages"
+    | "medical-records"
+    | "notifications"
+    | "appointments"
+    | "profile"
+    | "settings";
 }) {
   const { data: session, status: sessionStatus } = useSession();
   const {
@@ -1602,7 +1621,29 @@ export default function CuraLinkApp({
     );
   }
 
-  if (view !== "dashboard" && currentUser.role !== "patient") {
+  if (view === "clinician-section" && currentUser.role !== "clinician") {
+    return (
+      <AppFrame {...frameProps}>
+        <section className="content-narrow">
+          <p className="eyebrow">Clinician workspace</p>
+          <h1>This page is for clinician accounts</h1>
+          <p className="lead">
+            Sign in with a clinician account to use the clinician workspace.
+          </p>
+          <Link className="button button-secondary" href="/">
+            Return to dashboard
+          </Link>
+        </section>
+      </AppFrame>
+    );
+  }
+
+  if (
+    view !== "dashboard" &&
+    view !== "clinician-section" &&
+    view !== "profile" &&
+    currentUser.role !== "patient"
+  ) {
     return (
       <AppFrame {...frameProps}>
         <section className="content-narrow">
@@ -1733,6 +1774,28 @@ export default function CuraLinkApp({
         <AppFrame {...frameProps}>
           <MissingProfile role="clinician" />
         </AppFrame>
+      );
+    }
+
+    if (view === "clinician-section") {
+      return (
+        <ClinicianWorkspace
+          user={currentUser}
+          activeSection={clinicianSection}
+          onSignOut={frameProps.onSignOut}
+          signingOut={signingOut}
+        />
+      );
+    }
+
+    if (view === "dashboard") {
+      return (
+        <ClinicianWorkspace
+          user={currentUser}
+          activeSection="dashboard"
+          onSignOut={frameProps.onSignOut}
+          signingOut={signingOut}
+        />
       );
     }
 

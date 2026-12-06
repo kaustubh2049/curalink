@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MedicineAnalyzer } from "@/components/patient/medicine-analyzer";
 
 export type PatientFeature =
   | "diagnosis-history"
@@ -23,8 +24,8 @@ const featureDetails: Record<
   "medicine-analyzer": {
     title: "Medicine Analyzer",
     description:
-      "Medicine information and analysis are not connected in this version of CuraLink.",
-    missing: "There is no medicine-analysis API available yet.",
+      "Upload a clear medicine image for an AI-generated information report.",
+    missing: "Choose a JPG, JPEG, PNG, or WEBP image to begin.",
   },
   "find-doctors": {
     title: "Find Doctors",
@@ -69,6 +70,10 @@ export function getPatientFeatureTitle(feature: PatientFeature): string {
 }
 
 export function PatientFeaturePage({ feature }: { feature: PatientFeature }) {
+  if (feature === "medicine-analyzer") {
+    return <MedicineAnalyzer />;
+  }
+
   const details = featureDetails[feature];
 
   return (

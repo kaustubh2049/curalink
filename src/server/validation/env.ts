@@ -36,13 +36,26 @@ const aiEnvSchema = z.object({
     .default("openai/gpt-oss-120b"),
 });
 
+const geminiEnvSchema = z.object({
+  GEMINI_API_KEY: z.string().trim().min(1),
+  GEMINI_MODEL: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[a-zA-Z0-9._-]+$/, "GEMINI_MODEL contains invalid characters.")
+    .default("gemini-3.8-flash"),
+});
+
 export type ServerEnvironment = z.infer<typeof databaseEnvSchema>;
 export type AuthEnvironment = z.infer<typeof authEnvSchema>;
 export type AIEnvironment = z.infer<typeof aiEnvSchema>;
+export type GeminiEnvironment = z.infer<typeof geminiEnvSchema>;
 
 let validatedEnvironment: ServerEnvironment | null = null;
 let validatedAuthEnvironment: AuthEnvironment | null = null;
 let validatedAIEnvironment: AIEnvironment | null = null;
+let validatedGeminiEnvironment: GeminiEnvironment | null = null;
 
 export function getServerEnvironment(): ServerEnvironment {
   if (validatedEnvironment) {
@@ -82,4 +95,18 @@ export function getAIEnvironment(): AIEnvironment {
   }
   validatedAIEnvironment = result.data;
   return validatedAIEnvironment;
+}
+
+export function getGeminiEnvironment(): GeminiEnvironment {
+  if (validatedGeminiEnvironment) {
+    return validatedGeminiEnvironment;
+  }
+
+  const result = geminiEnvSchema.safeParse(process.env);
+  if (!result.success) {
+    throw new Error("Gemini environment configuration is invalid.");
+  }
+
+  validatedGeminiEnvironment = result.data;
+  return validatedGeminiEnvironment;
 }

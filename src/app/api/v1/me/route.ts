@@ -4,6 +4,7 @@ import { requireUser } from "@/server/auth/guards";
 import PatientProfile from "@/server/models/PatientProfile";
 import ClinicianProfile from "@/server/models/ClinicianProfile";
 import { errorResponse, getCorrelationId } from "@/server/errors";
+import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
 import {
   calculateClinicianProfileCompletionStatus,
   calculatePatientProfileCompletionStatus,
@@ -65,7 +66,9 @@ export async function GET(request: Request) {
     const acceptedAt = user.aiProcessingConsentAcceptedAt?.getTime() ?? 0;
     const revokedAt = user.aiProcessingConsentRevokedAt?.getTime() ?? 0;
     const aiProcessingConsent = {
-      accepted: acceptedAt > revokedAt,
+      accepted:
+        acceptedAt > revokedAt &&
+        user.aiProcessingConsentVersion === AI_PROCESSING_CONSENT_VERSION,
       version: user.aiProcessingConsentVersion ?? null,
     };
 

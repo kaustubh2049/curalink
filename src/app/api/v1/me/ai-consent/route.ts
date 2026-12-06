@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { requireRole } from "@/server/auth/guards";
-import { errorResponse, getCorrelationId } from "@/server/errors";
+import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 import { readValidatedJson } from "@/server/validation/request";
 import { aiProcessingConsentSchema } from "@/server/validation/schemas";
+import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
 
 export async function PUT(request: Request) {
   const correlationId = getCorrelationId(request);
@@ -14,6 +15,9 @@ export async function PUT(request: Request) {
     const user = await requireRole(["patient"]);
 
     if (input.accepted) {
+      if (input.version !== AI_PROCESSING_CONSENT_VERSION) {
+        throw new AppError("VALIDATION_ERROR", "Unsupported AI consent version.", 400);
+      }
       user.aiProcessingConsentVersion = input.version;
       user.aiProcessingConsentAcceptedAt = new Date();
       user.aiProcessingConsentRevokedAt = undefined;

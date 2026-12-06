@@ -19,6 +19,18 @@ describe("getAssessment", () => {
       warningSigns: [],
       recommendations: ["Follow up with a clinician if symptoms persist."],
       disclaimer: "For information only.",
+      researchStatus: "available",
+      researchSources: [{
+        title: "A relevant article",
+        authors: ["A. Author"],
+        journal: "Example Journal",
+        publicationDate: "2024",
+        pmid: "123456",
+        doi: null,
+        url: "https://pubmed.ncbi.nlm.nih.gov/123456/",
+        abstract: "Short excerpt.",
+        relevanceSummary: "General context only.",
+      }],
     };
     vi.stubGlobal(
       "fetch",

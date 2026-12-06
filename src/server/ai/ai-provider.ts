@@ -1,81 +1,52 @@
 import type { IAssessment } from "@/server/models/Assessment";
 
-import { generateGroqReport } from "@/server/ai/groq";
-import { generateOllamaReport } from "@/server/ai/ollama";
 import { logAssessmentOperation } from "@/server/ai/assessment-logger";
 import type { AssessmentReport } from "@/server/ai/assessment-report";
-
-export type AIProvider = "groq" | "ollama";
+import { runAssessmentGraph } from "@/server/assessments/graph/assessment";
+import type { AgentRun } from "@/server/assessments/agents/contracts";
+import type { AssessmentLLMProvider } from "@/server/assessments/llm/structured-output";
 
 export interface GeneratedAssessment {
   report: AssessmentReport;
-  provider: AIProvider;
+  provider: AssessmentLLMProvider;
   model: string;
+  agentRuns: AgentRun[];
 }
 
+/** Runs all five assessment stages through the LangGraph workflow. */
 export async function generateAssessmentWithFallback(
   assessment: IAssessment,
   medicalContext?: unknown,
   assessmentId?: string,
 ): Promise<GeneratedAssessment> {
-  const model = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b";
   logAssessmentOperation(
     "INFO",
-    "Starting assessment generation.",
-    assessmentId,
-  );
-  logAssessmentOperation(
-    "INFO",
-    `Primary provider: Groq (${model}).`,
+    "Starting structured assessment generation (Groq primary, Gemini fallback).",
     assessmentId,
   );
 
-  try {
-    const generated = await generateGroqReport(
-      assessment,
-      medicalContext,
-      assessmentId,
-    );
-    logAssessmentOperation(
-      "SUCCESS",
-      `Assessment report generated using Groq (${generated.model}).`,
-      assessmentId,
-    );
-    return {
-      report: generated.report,
-      provider: "groq",
-      model: generated.model,
-    };
-  } catch {
-    logAssessmentOperation("WARN", "Groq failed; using local Ollama fallback.", assessmentId);
+  const generated = await runAssessmentGraph({
+    assessmentId: assessmentId ?? "assessment-without-persisted-id",
+    symptoms: assessment.symptoms,
+    inputLanguage: assessment.inputLanguage,
+    preferredLanguage: assessment.preferredLanguage,
+    medicalContext,
+  });
+  const finalRun = generated.agentRuns.find((run) => run.stage === "nidan");
+  if (!finalRun || (finalRun.provider !== "groq" && finalRun.provider !== "gemini")) {
+    throw new Error("The final assessment stage did not record an AI provider.");
   }
 
-  const ollamaModel = process.env.OLLAMA_MODEL?.trim() || "qwen3:4b";
-  logAssessmentOperation("WARN", "Switching to local Ollama fallback.", assessmentId);
   logAssessmentOperation(
-    "INFO",
-    `Local model: ${ollamaModel}.`,
+    "SUCCESS",
+    `Five-stage assessment report generated using ${finalRun.provider} (${finalRun.model}).`,
     assessmentId,
   );
 
-  try {
-    const report = await generateOllamaReport(
-      assessment,
-      medicalContext,
-      assessmentId,
-    );
-    logAssessmentOperation(
-      "SUCCESS",
-      `Assessment report generated using Ollama (${ollamaModel}).`,
-      assessmentId,
-    );
-    return {
-      report,
-      provider: "ollama",
-      model: ollamaModel,
-    };
-  } catch {
-    logAssessmentOperation("ERROR", "Ollama fallback failed.", assessmentId);
-    throw new Error("Both AI providers failed to generate a valid report.");
-  }
+  return {
+    report: generated.report,
+    provider: finalRun.provider,
+    model: finalRun.model,
+    agentRuns: generated.agentRuns,
+  };
 }

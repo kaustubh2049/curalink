@@ -18,24 +18,16 @@ succeeds and `503` when the connection is unavailable.
 
 ## Patient AI assessments
 
-Configure Google OAuth and MongoDB in `.env.local` as described above and in
-`.env.example`. Set `GROQ_API_KEY` in `.env.local`; it is used only by the
-server-side assessment worker and must not be exposed to the browser. Groq uses
-`openai/gpt-oss-120b` by default. If Groq fails after bounded retries, the
-worker falls back to the local Ollama model `qwen3:4b` at
-`http://127.0.0.1:11434`. Pull the model before going offline; Ollama generation
-itself does not require internet access.
+Configure Google OAuth, MongoDB, `GROQ_API_KEY`, and `GEMINI_API_KEY` in
+`.env.local` as described above and in `.env.example`. Both AI keys are
+server-side only. Groq uses `openai/gpt-oss-120b` by default; after its bounded
+transient retries, a failed structured model call falls back to the configured
+Gemini model. The working Medicine Analyzer continues to use its existing
+Gemini implementation.
 
-For local development, start Ollama and download its model once (the fallback
-is used when Groq is unavailable):
-
-```bash
-ollama serve
-```
-
-```bash
-ollama pull qwen3:4b
-```
+Assessment research uses NCBI PubMed E-utilities, retrieves at most five records,
+and spaces requests to stay within the standard request rate. Set `NCBI_EMAIL`
+in `.env.local` so NCBI can contact the application maintainers if needed.
 
 Start the app and assessment worker together:
 
