@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-const groqMocks = vi.hoisted(() => ({ invoke: vi.fn(), options: undefined as unknown }));
+const groqMocks = vi.hoisted(() => ({ invoke: vi.fn(), options: undefined as unknown, schema: undefined as unknown, structuredOptions: undefined as unknown }));
 vi.mock("@langchain/groq", () => ({
   ChatGroq: class {
     constructor(options: unknown) {
       groqMocks.options = options;
     }
-    withStructuredOutput() {
+    withStructuredOutput(schema: unknown, structuredOptions: unknown) {
+      groqMocks.schema = schema;
+      groqMocks.structuredOptions = structuredOptions;
       return { invoke: groqMocks.invoke };
     }
   },
@@ -16,6 +18,7 @@ vi.mock("@langchain/groq", () => ({
 import {
   invokeStructuredWithFallback,
   createGroqStructuredInvoker,
+  createGroqGenerationSchema,
   type StructuredOutputProviders,
   type StructuredProviderInvoker,
 } from "@/server/assessments/llm/structured-output";
@@ -79,7 +82,7 @@ describe("structured assessment model calls", () => {
     vi.stubEnv("GROQ_API_KEY", "unit-test-groq-key");
     vi.stubEnv("GROQ_MODEL", "synthetic-test-model");
     vi.stubEnv("GROQ_MAX_TOKENS_BHASHA", "777");
-    vi.stubEnv("GROQ_MAX_TOKENS_LAKSHAN", "888");
+    vi.stubEnv("GROQ_MAX_TOKENS_LAKSHAN", "2400");
     vi.stubEnv("GROQ_MAX_TOKENS_SHODH", "889");
     vi.stubEnv("GROQ_MAX_TOKENS_SURAKSHA", "700");
     vi.stubEnv("GROQ_MAX_TOKENS_NIDAN", "1400");
@@ -105,10 +108,46 @@ describe("structured assessment model calls", () => {
     expect(result.retryCount).toBe(0);
     expect(groqMocks.options).toMatchObject({ maxTokens: 777 });
 
-    for (const [agent, expected] of [["lakshan", 888], ["shodh", 889], ["suraksha", 700], ["nidan", 1400]] as const) {
+    for (const [agent, expected] of [["lakshan", 2400], ["shodh", 889], ["suraksha", 700], ["nidan", 1400]] as const) {
       createGroqStructuredInvoker(resultSchema, agent);
       expect(groqMocks.options).toMatchObject({ maxTokens: expected });
     }
+  });
+
+  it("sends Groq a strict-schema-compatible enum for dynamic literals while retaining Zod validation", async () => {
+    const dynamicSchema = z.object({
+      reportedDuration: z.literal("2 days"),
+      reportedSeverity: z.literal(2),
+    }).strict();
+    const generationSchema = createGroqGenerationSchema(dynamicSchema);
+    expect(generationSchema).toMatchObject({
+      properties: {
+        reportedDuration: { enum: ["2 days"] },
+        reportedSeverity: { enum: [2] },
+      },
+    });
+    expect(JSON.stringify(generationSchema)).not.toContain('"const"');
+
+    vi.stubEnv("GROQ_API_KEY", "unit-test-groq-key");
+    vi.stubEnv("GROQ_MODEL", "openai/gpt-oss-120b");
+    groqMocks.invoke.mockResolvedValueOnce({
+      parsed: { reportedDuration: "2 days", reportedSeverity: 2 },
+      raw: { response_metadata: {} },
+    });
+    const groq = createGroqStructuredInvoker(dynamicSchema, "lakshan");
+    await invokeStructuredWithFallback(
+      "Synthetic prompt",
+      dynamicSchema,
+      { groq: () => groq, gemini: () => { throw new Error("Gemini must not be called"); } },
+      "LakshanOutput",
+    );
+    expect(groqMocks.schema).toMatchObject({
+      properties: {
+        reportedDuration: { enum: ["2 days"] },
+        reportedSeverity: { enum: [2] },
+      },
+    });
+    expect(groqMocks.structuredOptions).toMatchObject({ method: "jsonSchema", strict: true, includeRaw: true });
   });
 
   it("rejects a valid-looking Groq parse when the provider reports token truncation", async () => {

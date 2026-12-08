@@ -106,6 +106,79 @@ describe("Lakshan structured-output contract", () => {
     expect(result.provider).toBe("gemini");
   });
 
+  it("classifies Groq json_validate_failed as a non-retryable provider error and falls back once", async () => {
+    const groqError = Object.assign(new Error("Failed to validate JSON. Please adjust your prompt."), {
+      name: "APIError",
+      status: 400,
+      code: "json_validate_failed",
+    });
+    const groq = vi.fn(async () => { throw groqError; });
+    const gemini = vi.fn(async () => validOutput);
+    const result = await invokeStructuredWithFallback(
+      prompt,
+      schema,
+      providers(invoker("groq", groq), invoker("gemini", gemini)),
+      "LakshanOutput",
+    );
+
+    expect(result.provider).toBe("gemini");
+    expect(result.output).toEqual(validOutput);
+    expect(groq).toHaveBeenCalledTimes(1);
+    expect(gemini).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back after Groq reports truncated completion and preserves Gemini timeout failure", async () => {
+    const groqTruncated = Object.assign(
+      new Error("max completion tokens reached before generating a valid document"),
+      { name: "APIError", status: 400, code: "json_validate_failed" },
+    );
+    const geminiTimeout = Object.assign(
+      new Error("The operation was aborted due to timeout"),
+      { name: "TimeoutError" },
+    );
+    const groq = vi.fn(async () => { throw groqTruncated; });
+    const gemini = vi.fn(async () => { throw geminiTimeout; });
+
+    await expect(
+      invokeStructuredWithFallback(
+        prompt,
+        schema,
+        providers(invoker("groq", groq), invoker("gemini", gemini)),
+        "LakshanOutput",
+      ),
+    ).rejects.toMatchObject({
+      name: "AggregateError",
+      errors: [groqTruncated, geminiTimeout],
+    });
+    expect(groq).toHaveBeenCalledTimes(1);
+    expect(gemini).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects missing required Lakshan fields even if both providers return JSON", async () => {
+    const missingFieldOutput = Object.fromEntries(
+      Object.entries(validOutput).filter(([key]) => key !== "missingInformation"),
+    );
+    const groq = vi.fn(async () => missingFieldOutput);
+    const gemini = vi.fn(async () => missingFieldOutput);
+
+    await expect(
+      invokeStructuredWithFallback(
+        prompt,
+        schema,
+        providers(invoker("groq", groq), invoker("gemini", gemini)),
+        "LakshanOutput",
+      ),
+    ).rejects.toMatchObject({
+      name: "AggregateError",
+      errors: [
+        expect.objectContaining({ name: "InvalidStructuredOutputError" }),
+        expect.objectContaining({ name: "InvalidStructuredOutputError" }),
+      ],
+    });
+    expect(groq).toHaveBeenCalledTimes(1);
+    expect(gemini).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects invalid structured output from either provider", async () => {
     const invalidGroq = { ...validOutput, reportedSeverity: 11 };
     const invalidGemini = { ...validOutput, onset: "unknown-onset" };

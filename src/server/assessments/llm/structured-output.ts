@@ -42,6 +42,32 @@ const GEMINI_GENERATION_BOUNDS = new Set([
 ]);
 
 /**
+ * Groq's strict JSON Schema subset accepts single-value enums but does not
+ * consistently handle JSON Schema `const` emitted for per-assessment Zod
+ * literals. Convert only the provider schema representation; the original
+ * Zod schema remains authoritative in invokeAndValidate for every response.
+ */
+export function createGroqGenerationSchema<T extends StructuredSchema>(
+  schema: T,
+): Record<string, unknown> {
+  const normalize = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(normalize);
+    if (typeof value !== "object" || value === null) return value;
+    const record = value as Record<string, unknown>;
+    const result: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(record)) {
+      if (key !== "const") result[key] = normalize(nested);
+    }
+    if (Object.prototype.hasOwnProperty.call(record, "const")) {
+      result.enum = [record.const];
+    }
+    return result;
+  };
+
+  return normalize(z.toJSONSchema(schema)) as Record<string, unknown>;
+}
+
+/**
  * Gemini has a provider-side schema state limit. Keep field structure and enums,
  * while leaving length/count/range enforcement to the unchanged Zod validator.
  */
@@ -187,7 +213,7 @@ export function createGroqStructuredInvoker<T extends StructuredSchema>(
     timeout: GROQ_TIMEOUT_MS,
     maxRetries: 0,
   });
-  const runnable = model.withStructuredOutput<z.output<T>>(schema, {
+  const runnable = model.withStructuredOutput<z.output<T>>(createGroqGenerationSchema(schema), {
     method: "jsonSchema",
     strict: true,
     includeRaw: true,

@@ -35,7 +35,7 @@ const aiEnvSchema = z.object({
     .regex(/^[a-zA-Z0-9._/-]+$/, "GROQ_MODEL contains invalid characters.")
     .default("openai/gpt-oss-120b"),
   GROQ_MAX_TOKENS_BHASHA: z.coerce.number().int().min(256).max(4096).default(600),
-  GROQ_MAX_TOKENS_LAKSHAN: z.coerce.number().int().min(256).max(4096).default(800),
+  GROQ_MAX_TOKENS_LAKSHAN: z.coerce.number().int().min(256).max(4096).default(2400),
   GROQ_MAX_TOKENS_SHODH: z.coerce.number().int().min(256).max(4096).default(800),
   GROQ_MAX_TOKENS_SURAKSHA: z.coerce.number().int().min(256).max(4096).default(700),
   GROQ_MAX_TOKENS_NIDAN: z.coerce.number().int().min(512).max(4096).default(1400),
