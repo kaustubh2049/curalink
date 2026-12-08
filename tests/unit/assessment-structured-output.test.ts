@@ -15,10 +15,20 @@ vi.mock("@langchain/groq", () => ({
   },
 }));
 
+import { bhashaModelOutputSchema } from "@/server/assessments/agents/bhasha";
 import {
+  shodhSynthesisSchema,
+  surakshaOutputSchema,
+  type SymptomPayload,
+} from "@/server/assessments/agents/contracts";
+import { createLakshanOutputSchema } from "@/server/assessments/agents/lakshan";
+import { nidanOutputSchema } from "@/server/assessments/agents/nidan";
+import {
+  createGeminiGenerationSchema,
   invokeStructuredWithFallback,
   createGroqStructuredInvoker,
   createGroqGenerationSchema,
+  classifyProviderFailure,
   type StructuredOutputProviders,
   type StructuredProviderInvoker,
 } from "@/server/assessments/llm/structured-output";
@@ -59,6 +69,157 @@ afterEach(() => {
 });
 
 describe("structured assessment model calls", () => {
+  it("normalizes the five agent schemas for Groq strict mode", () => {
+    const symptoms: SymptomPayload = {
+      primary: "Synthetic headache",
+      additional: [],
+      duration: "2 days",
+      severity: 2,
+      onset: "gradual",
+    };
+    const schemas = [
+      bhashaModelOutputSchema,
+      createLakshanOutputSchema(symptoms),
+      surakshaOutputSchema,
+      shodhSynthesisSchema,
+      nidanOutputSchema,
+    ];
+    const constraints = new Set([
+      "minimum",
+      "maximum",
+      "exclusiveMinimum",
+      "exclusiveMaximum",
+      "multipleOf",
+      "minLength",
+      "maxLength",
+      "minItems",
+      "maxItems",
+      "minProperties",
+      "maxProperties",
+      "pattern",
+      "format",
+      "uniqueItems",
+      "default",
+    ]);
+
+    function checkNode(node: unknown): void {
+      if (Array.isArray(node)) {
+        node.forEach(checkNode);
+        return;
+      }
+      if (typeof node !== "object" || node === null) return;
+      const record = node as Record<string, unknown>;
+      for (const constraint of constraints) {
+        expect(record).not.toHaveProperty(constraint);
+      }
+      if (record.type === "object") {
+        const properties = record.properties as Record<string, unknown>;
+        expect(record.additionalProperties).toBe(false);
+        expect(record.required).toEqual(Object.keys(properties));
+      }
+      Object.values(record).forEach(checkNode);
+    }
+
+    for (const schema of schemas) {
+      const source = z.toJSONSchema(schema);
+      expect(JSON.stringify(source)).not.toContain('"$ref"');
+      checkNode(createGroqGenerationSchema(schema));
+    }
+  });
+
+  it("represents optional fields as required nullable provider fields and restores omission before Zod validation", async () => {
+    const optionalSchema = z.object({
+      requiredText: z.string().min(2),
+      optionalText: z.string().optional(),
+      optionalEnum: z.enum(["yes", "no"]).optional(),
+      optionalNullable: z.string().nullable().optional(),
+      nested: z.object({
+        entries: z.array(z.object({ optionalValue: z.number().optional() }).strict()),
+      }).strict(),
+      nullableText: z.string().nullable(),
+    }).strict();
+    const generationSchema = createGroqGenerationSchema(optionalSchema);
+    expect(generationSchema).toMatchObject({
+      required: ["requiredText", "optionalText", "optionalEnum", "optionalNullable", "nested", "nullableText"],
+      properties: {
+        optionalText: { type: ["string", "null"] },
+        optionalEnum: { anyOf: [{ type: "string", enum: ["yes", "no"] }, { type: "null" }] },
+      },
+    });
+
+    vi.stubEnv("GROQ_API_KEY", "unit-test-groq-key");
+    vi.stubEnv("GROQ_MODEL", "openai/gpt-oss-120b");
+    vi.stubEnv("GROQ_MAX_TOKENS_BHASHA", "777");
+    vi.stubEnv("GROQ_MAX_TOKENS_LAKSHAN", "2400");
+    vi.stubEnv("GROQ_MAX_TOKENS_SHODH", "1400");
+    vi.stubEnv("GROQ_MAX_TOKENS_SURAKSHA", "1600");
+    vi.stubEnv("GROQ_MAX_TOKENS_NIDAN", "2200");
+    groqMocks.invoke.mockResolvedValueOnce({
+      parsed: {
+        requiredText: "valid",
+        optionalText: null,
+        optionalEnum: null,
+        optionalNullable: null,
+        nested: { entries: [{ optionalValue: null }] },
+        nullableText: null,
+      },
+      raw: { response_metadata: {} },
+    });
+    const groq = createGroqStructuredInvoker(optionalSchema, "bhasha");
+    const result = await invokeStructuredWithFallback(
+      "Synthetic prompt",
+      optionalSchema,
+      { groq: () => groq, gemini: () => { throw new Error("Gemini must not be called"); } },
+    );
+
+    expect(result.output).toEqual({
+      requiredText: "valid",
+      optionalNullable: null,
+      nested: { entries: [{}] },
+      nullableText: null,
+    });
+    expect(optionalSchema.safeParse({ requiredText: "valid", optionalText: null }).success).toBe(false);
+    expect(optionalSchema.safeParse({
+      requiredText: "valid",
+      nested: { entries: [] },
+      nullableText: null,
+    }).success).toBe(true);
+  });
+
+  it("keeps Zod constraints authoritative when provider-only constraints are omitted", async () => {
+    const boundedSchema = z.object({
+      code: z.string().regex(/^[A-Z]{3}$/),
+      count: z.number().min(1).max(5),
+      tags: z.array(z.string()).max(2),
+    }).strict();
+    const generationSchema = createGroqGenerationSchema(boundedSchema);
+    const invalidOutput = { code: "bad", count: 0, tags: ["a", "b", "c"] };
+
+    expect(JSON.stringify(generationSchema)).not.toMatch(/pattern|minItems|maxItems|minimum|maximum/);
+    expect(boundedSchema.safeParse(invalidOutput).success).toBe(false);
+    await expect(
+      invokeStructuredWithFallback(
+        "Synthetic prompt",
+        boundedSchema,
+        providers(
+          invoker("groq", async () => invalidOutput),
+          invoker("gemini", async () => invalidOutput),
+        ),
+      ),
+    ).rejects.toMatchObject({ name: "AggregateError" });
+  });
+
+  it("leaves Gemini generation-schema handling unchanged", () => {
+    const defaultSchema = z.object({
+      value: z.string().default("application default"),
+    }).strict();
+    const groqSchema = createGroqGenerationSchema(defaultSchema);
+    const geminiSchema = createGeminiGenerationSchema(defaultSchema);
+
+    expect(groqSchema).not.toHaveProperty("properties.value.default");
+    expect(geminiSchema).toHaveProperty("properties.value.default", "application default");
+  });
+
   it("returns Groq output after validating it with the supplied Zod schema", async () => {
     const result = await invokeStructuredWithFallback(
       "Synthetic prompt",
@@ -83,9 +244,9 @@ describe("structured assessment model calls", () => {
     vi.stubEnv("GROQ_MODEL", "synthetic-test-model");
     vi.stubEnv("GROQ_MAX_TOKENS_BHASHA", "777");
     vi.stubEnv("GROQ_MAX_TOKENS_LAKSHAN", "2400");
-    vi.stubEnv("GROQ_MAX_TOKENS_SHODH", "889");
-    vi.stubEnv("GROQ_MAX_TOKENS_SURAKSHA", "700");
-    vi.stubEnv("GROQ_MAX_TOKENS_NIDAN", "1400");
+    vi.stubEnv("GROQ_MAX_TOKENS_SHODH", "1400");
+    vi.stubEnv("GROQ_MAX_TOKENS_SURAKSHA", "1600");
+    vi.stubEnv("GROQ_MAX_TOKENS_NIDAN", "2200");
     groqMocks.invoke.mockResolvedValueOnce({
       parsed: { status: "ok", itemCount: 1 },
       raw: {
@@ -108,10 +269,30 @@ describe("structured assessment model calls", () => {
     expect(result.retryCount).toBe(0);
     expect(groqMocks.options).toMatchObject({ maxTokens: 777 });
 
-    for (const [agent, expected] of [["lakshan", 2400], ["shodh", 889], ["suraksha", 700], ["nidan", 1400]] as const) {
-      createGroqStructuredInvoker(resultSchema, agent);
+    for (const [agent, expected] of [["lakshan", 2400], ["shodh", 1400], ["suraksha", 1600], ["nidan", 2200]] as const) {
+      const invoker = createGroqStructuredInvoker(resultSchema, agent);
+      expect(invoker.maxCompletionTokens).toBe(expected);
       expect(groqMocks.options).toMatchObject({ maxTokens: expected });
     }
+  });
+
+  it("classifies completion exhaustion separately from schema, JSON, network, and quota failures", () => {
+    expect(classifyProviderFailure(Object.assign(
+      new Error("max completion tokens reached before generating a valid document"),
+      { status: 400, code: "json_validate_failed" },
+    ))).toBe("completion_token_exhaustion");
+    expect(classifyProviderFailure(Object.assign(new Error("Invalid JSON schema: unsupported field"), {
+      status: 400,
+      code: "invalid_json_schema",
+    }))).toBe("json_schema_incompatibility");
+    expect(classifyProviderFailure(Object.assign(new Error("Generated JSON is invalid"), {
+      status: 400,
+      code: "json_validate_failed",
+    }))).toBe("invalid_generated_json");
+    expect(classifyProviderFailure({ status: 429 })).toBe("rate_limit");
+    expect(classifyProviderFailure(Object.assign(new Error("socket reset"), {
+      name: "APIConnectionError",
+    }))).toBe("network_error");
   });
 
   it("sends Groq a strict-schema-compatible enum for dynamic literals while retaining Zod validation", async () => {
@@ -288,6 +469,31 @@ describe("structured assessment model calls", () => {
       latencyMs: expect.any(Number),
       retryCount: 0,
     });
+  });
+
+  it("rejects a failed Groq JSON parse and falls back to a complete schema-valid Gemini result", async () => {
+    vi.stubEnv("GROQ_API_KEY", "unit-test-groq-key");
+    vi.stubEnv("GROQ_MODEL", "openai/gpt-oss-120b");
+    vi.stubEnv("GROQ_MAX_TOKENS_SURAKSHA", "1600");
+    groqMocks.invoke.mockResolvedValueOnce({
+      parsed: null,
+      raw: { response_metadata: { finish_reason: "stop" } },
+    });
+    const groq = createGroqStructuredInvoker(resultSchema, "suraksha");
+    const result = await invokeStructuredWithFallback(
+      "Synthetic prompt",
+      resultSchema,
+      {
+        groq: () => groq,
+        gemini: () => invoker("gemini", async () => ({ status: "ok", itemCount: 2 })),
+      },
+      "SurakshaOutput",
+    );
+
+    expect(result.provider).toBe("gemini");
+    expect(result.output).toEqual({ status: "ok", itemCount: 2 });
+    expect(classifyProviderFailure(new Error("groq returned output that did not match the required schema.")))
+      .toBe("invalid_structured_output");
   });
 
   it("rejects Gemini output that violates the same schema", async () => {

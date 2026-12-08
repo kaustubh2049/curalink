@@ -10,7 +10,7 @@ import {
   type SymptomPayload,
 } from "@/server/assessments/agents/contracts";
 
-const bhashaModelOutputSchema = bhashaOutputSchema.omit({
+export const bhashaModelOutputSchema = bhashaOutputSchema.omit({
   originalSymptomText: true,
   declaredLanguage: true,
 });

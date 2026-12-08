@@ -1,12 +1,6 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
-
-const mocks = vi.hoisted(() => ({ retrievePubMedArticles: vi.fn() }));
-
-vi.mock("@/server/assessments/research/pubmed", () => ({
-  retrievePubMedArticles: mocks.retrievePubMedArticles,
-}));
 
 import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
 import { reportSchema } from "@/server/ai/assessment-report";
@@ -33,10 +27,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   if (!enabled || !hasProviders) return;
   await Promise.all([Assessment.deleteMany({}), User.deleteMany({})]);
-  mocks.retrievePubMedArticles.mockReset().mockResolvedValue({
-    query: "synthetic test query",
-    articles: [],
-  });
 });
 
 afterAll(async () => {
@@ -82,6 +72,22 @@ describe("real persisted patient assessment workflow (synthetic data only)", () 
       "shodh",
       "nidan",
     ]);
-    expect(["groq", "gemini"]).toContain(saved?.aiProvider);
+    for (const stage of ["lakshan", "suraksha", "nidan"] as const) {
+      const run = saved?.agentRuns?.find((item) => item.stage === stage);
+      expect(run).toMatchObject({
+        provider: "groq",
+        model: "openai/gpt-oss-120b",
+        status: "completed",
+      });
+      expect(run?.latencyMs).toEqual(expect.any(Number));
+      expect(run?.retryCount).toEqual(expect.any(Number));
+      expect(run?.tokenUsage?.totalTokens).toEqual(expect.any(Number));
+    }
+    const shodh = saved?.agentRuns?.find((item) => item.stage === "shodh");
+    if (saved?.result?.researchStatus === "available") {
+      expect(shodh).toMatchObject({ provider: "groq", model: "openai/gpt-oss-120b", status: "completed" });
+      expect(shodh?.tokenUsage?.totalTokens).toEqual(expect.any(Number));
+    }
+    expect(["available", "empty", "unavailable", "skipped"]).toContain(saved?.result?.researchStatus);
   }, 240_000);
 });

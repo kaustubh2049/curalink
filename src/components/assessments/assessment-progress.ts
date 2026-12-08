@@ -2,13 +2,6 @@ import type { AssessmentAgentRun, AssessmentReport, AssessmentStatus } from "@/l
 
 export const ASSESSMENT_PROGRESS_STAGES = [
   {
-    id: "bhasha",
-    name: "Bhasha",
-    title: "Language processing",
-    description: "Understanding your language and preparing your symptoms.",
-    icon: "Aa",
-  },
-  {
     id: "lakshan",
     name: "Lakshan",
     title: "Symptom analysis",

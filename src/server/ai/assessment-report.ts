@@ -14,7 +14,7 @@ export const reportSchema = z.object({
   urgencyReason: z.string().min(1).max(1500),
   warningSigns: z.array(z.string().min(1).max(300)).max(20),
   recommendations: z.array(z.string().min(1).max(500)).max(20),
-  disclaimer: z.string().min(1).max(1000),
+  disclaimer: z.string().min(1).max(2201),
   researchStatus: z.enum(["available", "empty", "unavailable", "skipped"]).optional(),
   researchSources: z.array(researchSourceSchema).max(5).optional(),
 }).strict();

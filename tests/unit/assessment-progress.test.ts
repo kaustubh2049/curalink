@@ -9,9 +9,8 @@ describe("patient assessment progress timeline", () => {
   const createdAt = "2026-12-08T00:00:00.000Z";
   const baseTime = Date.parse(createdAt);
 
-  it("always displays the five patient-facing stages in order", () => {
+  it("displays the four active patient-facing stages in order", () => {
     expect(ASSESSMENT_PROGRESS_STAGES.map((stage) => stage.name)).toEqual([
-      "Bhasha",
       "Lakshan",
       "Suraksha",
       "Shodh",
@@ -19,17 +18,17 @@ describe("patient assessment progress timeline", () => {
     ]);
   });
 
-  it("keeps the initial language preparation active while pending", () => {
+  it("keeps Lakshan active while pending", () => {
     const progress = getAssessmentProgress("pending", createdAt, [], undefined, undefined, baseTime + 60_000);
     expect(progress.map((stage) => stage.state)).toEqual([
-      "active", "pending", "pending", "pending", "pending",
+      "active", "pending", "pending", "pending",
     ]);
   });
 
   it("illustrates advancing stages during processing without completing the assessment", () => {
     const progress = getAssessmentProgress("processing", createdAt, [], undefined, createdAt, baseTime + 19_000);
     expect(progress.map((stage) => stage.state)).toEqual([
-      "completed", "completed", "active", "pending", "pending",
+      "completed", "completed", "active", "pending",
     ]);
   });
 
@@ -42,8 +41,8 @@ describe("patient assessment progress timeline", () => {
       undefined,
       baseTime,
     );
-    expect(progress[3]).toMatchObject({ state: "skipped", detail: "Not required" });
-    expect(progress.filter((stage) => stage.state === "completed")).toHaveLength(4);
+    expect(progress[2]).toMatchObject({ state: "skipped", detail: "Not required" });
+    expect(progress.filter((stage) => stage.state === "completed")).toHaveLength(3);
   });
 
   it("distinguishes unavailable research from skipped research", () => {
@@ -55,7 +54,7 @@ describe("patient assessment progress timeline", () => {
       undefined,
       baseTime,
     );
-    expect(progress[3]).toMatchObject({ state: "completed", detail: "Sources unavailable" });
+    expect(progress[2]).toMatchObject({ state: "completed", detail: "Sources unavailable" });
   });
 
   it("finishes every step on saved completion and stops the timeline on failure", () => {

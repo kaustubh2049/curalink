@@ -188,6 +188,14 @@ describe("five assessment agents", () => {
     expect(mocks.prompts[0].split(JSON.stringify(symptoms))).toHaveLength(2);
   });
 
+  it("builds Lakshan input from original symptoms and medical context without an upstream translation stage", async () => {
+    mocks.responses.push(lakshanOutput());
+    await runLakshanAgent({ symptoms, inputLanguage: "English", preferredLanguage: "English", medicalContext });
+    expect(mocks.prompts[0]).toContain(JSON.stringify(symptoms));
+    expect(mocks.prompts[0]).toContain(JSON.stringify(medicalContext));
+    expect(mocks.prompts[0]).not.toContain("Bhasha");
+  });
+
   it.each([
     {
       language: "Marathi" as const,
@@ -245,6 +253,8 @@ describe("five assessment agents", () => {
     expect(result.output.relevantRiskFactors).toEqual(["Asthma"]);
     expect(mocks.prompts[0]).toContain("Asthma");
     expect(mocks.prompts[0]).toContain("Lakshan structured findings");
+    expect(mocks.prompts[0]).toContain("For emergency risk, include immediate emergency-care guidance");
+    expect(mocks.prompts[0]).toContain("Keep the rationale to one or two concise sentences");
     expect(mocks.prompts[0]).not.toContain("Bhasha interpretation");
   });
 
@@ -279,6 +289,10 @@ describe("five assessment agents", () => {
     const result = await runShodhAgent(lakshanOutput());
     expect(result.output.sources.map((source) => source.pmid)).toEqual(["123456"]);
     expect(result.output.status).toBe("available");
+    expect(mocks.prompts[0]).toContain('"pmid":"123456"');
+    expect(mocks.prompts[0]).toContain('"abstract":"Retrieved abstract text."');
+    expect(mocks.prompts[0]).not.toContain('"authors"');
+    expect(mocks.prompts[0]).toContain("Return at most three relevant records");
     expect(mocks.prompts[0]).not.toContain("relevantMedicalHistory");
     expect(mocks.prompts[0]).not.toContain("reportedVersusInferred");
   });
@@ -294,7 +308,10 @@ describe("five assessment agents", () => {
       suraksha: surakshaOutput("emergency"),
     });
     expect(result.output.urgency).toBe("emergency");
+    expect(mocks.prompts[0]).toContain("never downgrade it");
+    expect(mocks.prompts[0]).toContain("use empty arrays when there are no additional items");
     expect(result.output.recommendations).toContain("Discuss persistent symptoms with a clinician.");
+    expect(result.output.disclaimer).toContain("Not clinically validated.");
     expect(result.output.researchSources).toBeUndefined();
     expect(mocks.prompts[0]).not.toContain("Bhasha interpretation");
   });

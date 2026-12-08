@@ -40,31 +40,175 @@ const GEMINI_GENERATION_BOUNDS = new Set([
   "format",
   "uniqueItems",
 ]);
+const GROQ_GENERATION_CONSTRAINTS = new Set([
+  ...GEMINI_GENERATION_BOUNDS,
+  "default",
+]);
 
 /**
- * Groq's strict JSON Schema subset accepts single-value enums but does not
- * consistently handle JSON Schema `const` emitted for per-assessment Zod
- * literals. Convert only the provider schema representation; the original
- * Zod schema remains authoritative in invokeAndValidate for every response.
+ * Groq strict mode requires every property to be required and every object to
+ * disallow additional properties. Zod remains the authoritative validator;
+ * provider-only bounds are omitted and enforced after generation instead.
  */
 export function createGroqGenerationSchema<T extends StructuredSchema>(
   schema: T,
 ): Record<string, unknown> {
-  const normalize = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(normalize);
+  const rootSchema = z.toJSONSchema(schema);
+  const dereference = (reference: string): unknown => {
+    if (!reference.startsWith("#/")) {
+      throw new Error("Groq structured output does not support external schema references.");
+    }
+    return reference
+      .slice(2)
+      .split("/")
+      .map((part) => part.replace(/~1/g, "/").replace(/~0/g, "~"))
+      .reduce<unknown>((current, part) => {
+        if (typeof current !== "object" || current === null || !(part in current)) {
+          throw new Error("Groq structured output schema contains an unresolved reference.");
+        }
+        return (current as Record<string, unknown>)[part];
+      }, rootSchema);
+  };
+  const normalize = (value: unknown, references = new Set<string>()): unknown => {
+    if (Array.isArray(value)) return value.map((item) => normalize(item, references));
     if (typeof value !== "object" || value === null) return value;
     const record = value as Record<string, unknown>;
+    if (typeof record.$ref === "string") {
+      if (references.has(record.$ref)) {
+        throw new Error("Groq structured output does not support recursive schema references.");
+      }
+      const target = dereference(record.$ref);
+      if (typeof target !== "object" || target === null || Array.isArray(target)) {
+        throw new Error("Groq structured output reference must resolve to a schema object.");
+      }
+      const siblings = Object.fromEntries(
+        Object.entries(record).filter(([key]) => key !== "$ref"),
+      );
+      return normalize(
+        { ...(target as Record<string, unknown>), ...siblings },
+        new Set([...references, record.$ref]),
+      );
+    }
     const result: Record<string, unknown> = {};
     for (const [key, nested] of Object.entries(record)) {
-      if (key !== "const") result[key] = normalize(nested);
+      if (key === "$schema" || key === "$defs" || key.startsWith("$")) continue;
+      if (GROQ_GENERATION_CONSTRAINTS.has(key)) continue;
+      if (key !== "const") result[key] = normalize(nested, references);
     }
     if (Object.prototype.hasOwnProperty.call(record, "const")) {
       result.enum = [record.const];
     }
+    if (
+      record.type === "object" &&
+      typeof record.properties === "object" &&
+      record.properties !== null &&
+      !Array.isArray(record.properties)
+    ) {
+      const properties = result.properties as Record<string, unknown>;
+      const originalRequired = new Set(
+        Array.isArray(record.required)
+          ? record.required.filter((item): item is string => typeof item === "string")
+          : [],
+      );
+      for (const [key, propertySchema] of Object.entries(properties)) {
+        if (!originalRequired.has(key)) {
+          properties[key] = makeNullable(propertySchema);
+        }
+      }
+      result.required = Object.keys(properties);
+      result.additionalProperties = false;
+    }
     return result;
   };
 
-  return normalize(z.toJSONSchema(schema)) as Record<string, unknown>;
+  return normalize(rootSchema) as Record<string, unknown>;
+}
+
+function makeNullable(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { anyOf: [value, { type: "null" }] };
+  }
+  const schema = value as Record<string, unknown>;
+  if (isSchemaNullable(schema)) return schema;
+  if (Array.isArray(schema.enum)) {
+    return { anyOf: [schema, { type: "null" }] };
+  }
+  if (Array.isArray(schema.anyOf)) {
+    return { ...schema, anyOf: [...schema.anyOf, { type: "null" }] };
+  }
+  if (Array.isArray(schema.type)) {
+    return { ...schema, type: [...new Set([...schema.type, "null"])] };
+  }
+  if (typeof schema.type === "string") {
+    return { ...schema, type: [schema.type, "null"] };
+  }
+  return { anyOf: [schema, { type: "null" }] };
+}
+
+function isSchemaNullable(schema: Record<string, unknown>): boolean {
+  if (Array.isArray(schema.type) && schema.type.includes("null")) return true;
+  if (Array.isArray(schema.enum) && schema.enum.includes(null)) return true;
+  return (
+    Array.isArray(schema.anyOf) &&
+    schema.anyOf.some(
+      (branch) =>
+        typeof branch === "object" &&
+        branch !== null &&
+        !Array.isArray(branch) &&
+        (branch as Record<string, unknown>).type === "null",
+    )
+  );
+}
+
+function removeProviderOptionalNulls(value: unknown, schema: unknown): unknown {
+  if (Array.isArray(value)) {
+    if (
+      typeof schema === "object" &&
+      schema !== null &&
+      !Array.isArray(schema) &&
+      typeof (schema as Record<string, unknown>).items === "object"
+    ) {
+      const itemSchema = (schema as Record<string, unknown>).items;
+      return value.map((item) => removeProviderOptionalNulls(item, itemSchema));
+    }
+    return value;
+  }
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  if (typeof schema !== "object" || schema === null || Array.isArray(schema)) {
+    return value;
+  }
+  const schemaRecord = schema as Record<string, unknown>;
+  const properties = schemaRecord.properties;
+  if (typeof properties !== "object" || properties === null || Array.isArray(properties)) {
+    return value;
+  }
+
+  const result = { ...(value as Record<string, unknown>) };
+  const required = new Set(
+    Array.isArray(schemaRecord.required)
+      ? schemaRecord.required.filter((item): item is string => typeof item === "string")
+      : [],
+  );
+  for (const [key, propertySchema] of Object.entries(properties)) {
+    if (!Object.prototype.hasOwnProperty.call(result, key)) continue;
+    if (
+      !required.has(key) &&
+      result[key] === null &&
+      !(
+        typeof propertySchema === "object" &&
+        propertySchema !== null &&
+        !Array.isArray(propertySchema) &&
+        isSchemaNullable(propertySchema as Record<string, unknown>)
+      )
+    ) {
+      delete result[key];
+      continue;
+    }
+    result[key] = removeProviderOptionalNulls(result[key], propertySchema);
+  }
+  return result;
 }
 
 /**
@@ -92,6 +236,7 @@ export function createGeminiGenerationSchema<T extends StructuredSchema>(
 export interface StructuredProviderInvoker {
   provider: AssessmentLLMProvider;
   model: string;
+  maxCompletionTokens?: number;
   invoke: (prompt: string) => Promise<unknown>;
 }
 
@@ -132,6 +277,68 @@ export interface TokenUsage {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+}
+
+export type ProviderFailureCategory =
+  | "completion_token_exhaustion"
+  | "json_schema_incompatibility"
+  | "invalid_generated_json"
+  | "invalid_structured_output"
+  | "rate_limit"
+  | "provider_unavailable"
+  | "network_error"
+  | "timeout"
+  | "application_error"
+  | "unknown_provider_error";
+
+function errorFields(
+  error: unknown,
+  depth = 0,
+): { status?: number; code?: string; name?: string; message?: string } {
+  if (depth > 5 || typeof error !== "object" || error === null) return {};
+  const record = error as Record<string, unknown>;
+  const cause = record.cause;
+  const causeFields = cause !== error ? errorFields(cause, depth + 1) : {};
+  return {
+    status: typeof record.status === "number"
+      ? record.status
+      : typeof record.statusCode === "number"
+        ? record.statusCode
+        : causeFields.status,
+    code: typeof record.code === "string" ? record.code : causeFields.code,
+    name: error instanceof Error ? error.name : causeFields.name,
+    message: [typeof record.message === "string" ? record.message : "", causeFields.message ?? ""]
+      .filter(Boolean)
+      .join(" "),
+  };
+}
+
+/** Classifies safe operational failure metadata; never includes patient input. */
+export function classifyProviderFailure(error: unknown): ProviderFailureCategory {
+  const { status, code = "", name = "", message = "" } = errorFields(error);
+  const combined = `${code} ${message}`.toLowerCase();
+  if (/max(?:imum)? completion tokens?|completion.token (?:limit|exhaust)|finish_reason.{0,12}length/.test(combined)) {
+    return "completion_token_exhaustion";
+  }
+  if (status === 429 || /rate.?limit|too many requests/.test(combined)) return "rate_limit";
+  if (/json.?schema.{0,30}(invalid|unsupported|incompatib)|(?:invalid|unsupported).{0,30}json.?schema/.test(combined)) {
+    return "json_schema_incompatibility";
+  }
+  if (
+    name === "InvalidStructuredOutputError" ||
+    /json_validate_failed|invalid json|malformed json|did not match the required schema/.test(combined)
+  ) {
+    return /json_validate_failed|invalid json|malformed json/.test(combined)
+      ? "invalid_generated_json"
+      : "invalid_structured_output";
+  }
+  if (name.includes("Timeout") || name === "AbortError" || status === 408) return "timeout";
+  if ([500, 502, 503, 504].includes(status ?? 0)) return "provider_unavailable";
+  if (name.includes("Connection") || /^(?:ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|UND_ERR)/.test(code)) {
+    return "network_error";
+  }
+  if (name === "AppError" || APPLICATION_ERROR_CODES.has(code)) return "application_error";
+  return "unknown_provider_error";
 }
 
 const STRUCTURED_PROVIDER_RESPONSE = Symbol("curalink.structured-provider-response");
@@ -205,11 +412,12 @@ export function createGroqStructuredInvoker<T extends StructuredSchema>(
 ): StructuredProviderInvoker {
   const environment = getAIEnvironment();
   const modelName = environment.GROQ_MODEL;
+  const maxCompletionTokens = agentName ? maxTokensForAgent(environment, agentName) : undefined;
   const model = new ChatGroq({
     apiKey: environment.GROQ_API_KEY,
     model: modelName,
     temperature: 0.2,
-    ...(agentName ? { maxTokens: maxTokensForAgent(environment, agentName) } : {}),
+    ...(maxCompletionTokens === undefined ? {} : { maxTokens: maxCompletionTokens }),
     timeout: GROQ_TIMEOUT_MS,
     maxRetries: 0,
   });
@@ -222,6 +430,7 @@ export function createGroqStructuredInvoker<T extends StructuredSchema>(
   return {
     provider: "groq",
     model: modelName,
+    ...(maxCompletionTokens === undefined ? {} : { maxCompletionTokens }),
     invoke: async (prompt) => {
       const response = await runnable.invoke(prompt, {
         signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
@@ -440,7 +649,10 @@ async function invokeAndValidate<T extends StructuredSchema>(
   let raw: unknown;
   const startedAt = Date.now();
   try {
-    logAssessmentOperation("INFO", `${schemaName}: ${invoker.provider} provider invocation started (${invoker.model}).`);
+    const completionBudget = invoker.maxCompletionTokens === undefined
+      ? ""
+      : ` [maxCompletionTokens:${invoker.maxCompletionTokens}]`;
+    logAssessmentOperation("INFO", `${schemaName}: ${invoker.provider} provider invocation started (${invoker.model})${completionBudget}.`);
     raw = await invoker.invoke(prompt);
     logAssessmentOperation("SUCCESS", `${schemaName}: ${invoker.provider} provider response received.`);
   } catch (error) {
@@ -456,7 +668,11 @@ async function invokeAndValidate<T extends StructuredSchema>(
   if (providerResponse?.truncated) {
     throw new InvalidStructuredOutputError(invoker.provider, new Error("Provider output reached its completion-token limit."));
   }
-  const candidate = providerResponse ? providerResponse.output : raw;
+  const candidate = providerResponse
+    ? invoker.provider === "groq"
+      ? removeProviderOptionalNulls(providerResponse.output, z.toJSONSchema(schema))
+      : providerResponse.output
+    : raw;
   const validated = schema.safeParse(candidate);
   if (!validated.success) {
     logZodDiagnostics(validated.error, `${schemaName} structured output`, schemaName, undefined, candidate);
@@ -530,7 +746,10 @@ export async function invokeStructuredWithFallback<
       groqAttempts = attempt;
       try {
         const result = await invokeAndValidate(groqInvoker, prompt, schema, schemaName);
-        logAssessmentOperation("SUCCESS", `Agent call completed [agent:${schemaName}] [provider:groq] [model:${groqInvoker.model}] [status:completed] [latencyMs:${Date.now() - startedAt}] [retryCount:${attempt - 1}]${result.tokenUsage ? ` [inputTokens:${result.tokenUsage.inputTokens}] [outputTokens:${result.tokenUsage.outputTokens}] [totalTokens:${result.tokenUsage.totalTokens}]` : " [tokenUsage:unavailable]"}`);
+        const completionBudget = groqInvoker.maxCompletionTokens === undefined
+          ? ""
+          : ` [maxCompletionTokens:${groqInvoker.maxCompletionTokens}]`;
+        logAssessmentOperation("SUCCESS", `Agent call completed [agent:${schemaName}] [provider:groq] [model:${groqInvoker.model}] [status:completed]${completionBudget} [latencyMs:${Date.now() - startedAt}] [retryCount:${attempt - 1}]${result.tokenUsage ? ` [inputTokens:${result.tokenUsage.inputTokens}] [outputTokens:${result.tokenUsage.outputTokens}] [totalTokens:${result.tokenUsage.totalTokens}]` : " [tokenUsage:unavailable]"}`);
         return {
           ...result,
           agent: schemaName,
@@ -544,7 +763,11 @@ export async function invokeStructuredWithFallback<
           throw error;
         }
         logProviderError(error, "groq", `${schemaName} attempt ${attempt}`, schemaName, prompt);
-        logAssessmentOperation("WARN", `Agent call failed [agent:${schemaName}] [provider:groq] [model:${groqInvoker.model}] [status:failed] [latencyMs:${Date.now() - startedAt}] [retryCount:${attempt - 1}]`);
+        const completionBudget = groqInvoker.maxCompletionTokens === undefined
+          ? ""
+          : ` [maxCompletionTokens:${groqInvoker.maxCompletionTokens}]`;
+        const failureCategory = classifyProviderFailure(error);
+        logAssessmentOperation("WARN", `Agent call failed [agent:${schemaName}] [provider:groq] [model:${groqInvoker.model}] [status:failed] [failureCategory:${failureCategory}]${completionBudget} [latencyMs:${Date.now() - startedAt}] [retryCount:${attempt - 1}]`);
         groqError = error;
 
         if (!isTransientProviderError(error) || attempt === GROQ_MAX_ATTEMPTS) {

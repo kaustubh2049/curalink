@@ -269,7 +269,7 @@ function SignInScreen({
           </div>
           <aside className="reference-preview" aria-label="Example CuraLink assessment workflow">
             <div className="reference-preview-top"><span className="reference-language"><span aria-hidden="true">文</span> Multilingual support</span><span className="reference-preview-label">Example workflow</span></div>
-            <article className="reference-preview-assessment"><div className="reference-preview-meta"><span>AI HEALTH ASSESSMENT</span><span className="reference-risk">Example</span></div><h2>Describe symptoms in your own words</h2><p>Assessment flow organizes symptoms, relevant context, and next-step guidance for review.</p><div className="reference-progress"><span /><span /><span /><span /><span /></div><small>Five-stage assessment pipeline</small></article>
+            <article className="reference-preview-assessment"><div className="reference-preview-meta"><span>AI HEALTH ASSESSMENT</span><span className="reference-risk">Example</span></div><h2>Describe symptoms in your own words</h2><p>Assessment flow organizes symptoms, relevant context, and next-step guidance for review.</p><div className="reference-progress"><span /><span /><span /><span /></div><small>Four-stage assessment pipeline</small></article>
             <div className="reference-preview-pair"><article className="reference-preview-tile tile-cyan"><span aria-hidden="true">⌕</span><strong>Symptom analysis</strong><small>Structured and multilingual</small></article><article className="reference-preview-tile tile-lavender"><span aria-hidden="true">▤</span><strong>Care context</strong><small>Shared with your permission</small></article></div>
           </aside>
         </section>

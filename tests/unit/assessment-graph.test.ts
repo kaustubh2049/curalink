@@ -107,13 +107,19 @@ const input = {
 };
 
 describe("LangGraph assessment workflow", () => {
-  it("runs Lakshan → Suraksha → Shodh → Nidan and never invokes Bhasha", async () => {
+  it("runs Lakshan → Suraksha → conditional Shodh → Nidan with direct patient input", async () => {
     const result = await runAssessmentGraph(input);
     expect(mocks.order).toEqual(["lakshan", "suraksha", "shodh", "nidan"]);
     expect(mocks.bhasha).not.toHaveBeenCalled();
     expect(result.agentRuns.map((item) => item.stage)).toEqual([
       "lakshan", "suraksha", "shodh", "nidan",
     ]);
+    expect(mocks.lakshan).toHaveBeenCalledWith({
+      symptoms,
+      inputLanguage: "English",
+      preferredLanguage: "English",
+      medicalContext: input.medicalContext,
+    });
     expect(mocks.nidanInput).toMatchObject({
       lakshan: lakshanOutput,
       shodh: shodhOutput,
@@ -159,12 +165,15 @@ describe("LangGraph assessment workflow", () => {
       retryCount: 0,
     });
     expect(mocks.nidanInput).toMatchObject({ shodh: { status: "skipped" } });
+    if (risk === "emergency") {
+      expect(mocks.nidanInput).toMatchObject({ suraksha: { urgency: "emergency" } });
+    }
   });
 
   it("does not continue when a stage returns an invalid structured result", async () => {
     mocks.invalidLakshan = true;
     await expect(runAssessmentGraph(input)).rejects.toThrow();
-    expect(mocks.bhasha).not.toHaveBeenCalled();
+    expect(mocks.lakshan).toHaveBeenCalledTimes(1);
     expect(mocks.suraksha).not.toHaveBeenCalled();
     expect(mocks.nidan).not.toHaveBeenCalled();
   });

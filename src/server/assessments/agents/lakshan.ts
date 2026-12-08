@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { jsonBlock, UNTRUSTED_DATA_RULES } from "@/server/assessments/agents/prompts";
+import {
+  jsonBlock,
+  UNTRUSTED_DATA_RULES,
+} from "@/server/assessments/agents/prompts";
 import {
   assessmentLanguageSchema,
   lakshanOutputSchema,

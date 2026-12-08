@@ -24,9 +24,11 @@ export interface NidanInput {
   suraksha: SurakshaOutput;
 }
 
-const reportGenerationSchema = reportSchema.omit({
+export const nidanOutputSchema = reportSchema.omit({
   researchSources: true,
   researchStatus: true,
+}).extend({
+  disclaimer: z.string().min(1).max(1000),
 });
 const baseReportSchema = z
   .object({
@@ -38,7 +40,7 @@ const baseReportSchema = z
     urgencyReason: z.string().min(1).max(1500),
     warningSigns: z.array(z.string().min(1).max(300)).max(20),
     recommendations: z.array(z.string().min(1).max(500)).max(20),
-    disclaimer: z.string().min(1).max(1000),
+    disclaimer: z.string().min(1).max(2201),
     researchStatus: z.enum(["available", "empty", "unavailable", "skipped"]).optional(),
     researchSources: z.array(researchSourceSchema).max(5).optional(),
   })
@@ -94,7 +96,7 @@ export async function runNidanAgent(input: NidanInput) {
   const lakshanSummary = withoutFields(checkedInput.lakshan, ["researchSearchTerms"]);
   const prompt = `You are Nidan, the final report aggregation agent. Never state a confirmed diagnosis.
 ${UNTRUSTED_DATA_RULES}
-Synthesize only the validated stage results below. Write the entire report in ${checkedInput.preferredLanguage}. Possible explanations must remain possibilities, not diagnoses. Do not add facts or citations absent from the stage results. If Shodh is empty, unavailable, or skipped, do not imply literature support and say so briefly where relevant. Preserve the Suraksha urgency: never downgrade it. Do not prescribe medicine or dosage. Include uncertainty and an informational disclaimer. Return only the existing patient report fields.
+Synthesize only the validated stage results below. Write the entire report in ${checkedInput.preferredLanguage}. Possible explanations must remain possibilities, not diagnoses. Do not add facts or citations absent from the stage results. If Shodh is empty, unavailable, or skipped, do not imply literature support and say so briefly where relevant. Preserve the Suraksha urgency: never downgrade it. Do not prescribe medicine or dosage. Keep the summary to two or three concise sentences and include at most three distinct possible explanations with short reasons. Preserve all material emergency warnings and escalation instructions. Add only warnings or recommendations not already covered by Suraksha; use empty arrays when there are no additional items. Include uncertainty and an informational disclaimer. Return only the existing patient report fields.
 
 ${jsonBlock("Original patient symptom payload", checkedInput.symptoms)}
 ${jsonBlock("Declared input language", checkedInput.inputLanguage)}
@@ -104,7 +106,7 @@ ${jsonBlock("Validated Shodh evidence summary and citation metadata", shodhSumma
 ${jsonBlock("Validated Suraksha result", checkedInput.suraksha)}
 
 `;
-  const result = await invokeStructuredWithFallback(prompt, reportGenerationSchema, undefined, "NidanReportOutput");
+  const result = await invokeStructuredWithFallback(prompt, nidanOutputSchema, undefined, "NidanReportOutput");
   const reportUrgency = result.output.urgency;
   const riskUrgency = mapUrgency(checkedInput.suraksha.urgency);
   const finalUrgency =
@@ -130,6 +132,10 @@ ${jsonBlock("Validated Suraksha result", checkedInput.suraksha)}
         : result.output.urgencyReason,
     warningSigns,
     recommendations,
+    disclaimer: dedupe(
+      [result.output.disclaimer, checkedInput.suraksha.uncertaintyAndLimitations],
+      2,
+    ).join(" "),
     researchStatus: checkedInput.shodh.status,
     ...(checkedInput.shodh.sources.length
       ? { researchSources: checkedInput.shodh.sources }

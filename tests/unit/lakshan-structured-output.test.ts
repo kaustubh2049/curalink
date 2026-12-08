@@ -88,6 +88,28 @@ describe("Lakshan structured-output contract", () => {
     expect(geminiInvoke).not.toHaveBeenCalled();
   });
 
+  it("accepts a large complete Lakshan response without weakening field validation", async () => {
+    const largeOutput = {
+      ...validOutput,
+      structuredSymptoms: Array.from({ length: 25 }, (_, index) => ({
+        symptom: `Synthetic symptom ${index + 1}`,
+        bodyLocation: null,
+        associatedSymptoms: [],
+        negativeSymptoms: [],
+        evidence: `Synthetic evidence ${index + 1}`,
+      })),
+    };
+    const result = await invokeStructuredWithFallback(
+      prompt,
+      schema,
+      providers(invoker("groq", async () => largeOutput)),
+      "LakshanOutput",
+    );
+
+    expect(schema.parse(result.output).structuredSymptoms).toHaveLength(25);
+    expect(result.provider).toBe("groq");
+  });
+
   it("uses the same schema for Gemini after a Groq provider failure", async () => {
     const groq = vi.fn(async () => {
       throw Object.assign(new Error("synthetic Groq outage"), { status: 503 });

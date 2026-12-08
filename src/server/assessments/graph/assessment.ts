@@ -241,5 +241,9 @@ export async function runAssessmentGraph(
   }
   const report = reportSchema.parse(result.finalReport);
   const agentRuns = z.array(agentRunSchema).length(4).parse(result.agentRuns);
+  const expectedStages = ["lakshan", "suraksha", "shodh", "nidan"];
+  if (agentRuns.some((run, index) => run.stage !== expectedStages[index])) {
+    throw new Error("Assessment execution metadata does not match the active four-agent workflow.");
+  }
   return { report, agentRuns };
 }
