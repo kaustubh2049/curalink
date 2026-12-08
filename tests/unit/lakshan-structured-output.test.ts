@@ -20,23 +20,8 @@ const symptoms = {
 };
 const input = {
   symptoms,
-  bhasha: {
-    originalSymptomText: JSON.stringify(symptoms),
-    declaredLanguage: "English" as const,
-    detectedLanguage: "English",
-    normalizedSymptomDescription: "Synthetic mild headache",
-    interpretations: [
-      {
-        originalPhrase: "Synthetic mild headache",
-        normalizedMeaning: "Synthetic mild headache",
-        certainty: "clear" as const,
-      },
-    ],
-    translationUncertainty: "none" as const,
-    ambiguousExpressions: [],
-    clarificationRequired: false,
-    clarificationQuestions: [],
-  },
+  inputLanguage: "English" as const,
+  preferredLanguage: "English" as const,
   medicalContext: {
     conditions: [],
     medications: [],
@@ -46,6 +31,7 @@ const input = {
   },
 };
 const validOutput = {
+  researchSearchTerms: ["headache"],
   structuredSymptoms: [
     {
       symptom: "Mild headache",

@@ -45,7 +45,7 @@ afterAll(async () => {
 });
 
 describe("real persisted patient assessment workflow (synthetic data only)", () => {
-  integrationTest("processes and saves a schema-valid five-stage assessment", async () => {
+  integrationTest("processes and saves a schema-valid assessment", async () => {
     const patient = await User.create({
       googleSubject: "synthetic-assessment-integration",
       email: "synthetic-assessment-integration@example.test",
@@ -75,9 +75,8 @@ describe("real persisted patient assessment workflow (synthetic data only)", () 
     const saved = await Assessment.findById(assessment._id).lean();
     expect(saved?.status).toBe("completed");
     expect(reportSchema.safeParse(saved?.result).success).toBe(true);
-    expect(saved?.agentRuns).toHaveLength(5);
+    expect(saved?.agentRuns).toHaveLength(4);
     expect(saved?.agentRuns?.map((run) => run.stage)).toEqual([
-      "bhasha",
       "lakshan",
       "suraksha",
       "shodh",

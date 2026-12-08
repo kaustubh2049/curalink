@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getAssessment, getErrorMessage } from "@/lib/api";
 import type { AssessmentRecord } from "@/lib/api";
 import { AssessmentReport } from "@/components/assessments/assessment-report";
+import { getAssessmentProgress } from "@/components/assessments/assessment-progress";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -42,6 +43,7 @@ export function AssessmentStatusPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [progressClock, setProgressClock] = useState(Date.now());
 
   useEffect(() => {
     let disposed = false;
@@ -219,6 +221,24 @@ export function AssessmentStatusPage({
     };
   }, [assessmentId, retry]);
 
+  const currentAssessmentStatus = assessment?.status;
+  useEffect(() => {
+    if (currentAssessmentStatus !== "pending" && currentAssessmentStatus !== "processing") return;
+    const timer = setInterval(() => setProgressClock(Date.now()), 900);
+    return () => clearInterval(timer);
+  }, [currentAssessmentStatus]);
+
+  const progress = assessment
+    ? getAssessmentProgress(
+        assessment.status,
+        assessment.createdAt,
+        assessment.agentRuns,
+        assessment.result?.researchStatus,
+        assessment.processingStartedAt,
+        progressClock,
+      )
+    : [];
+
   return (
     <div className="stitch-page-stack">
       <div className="stitch-page-intro assessment-status-heading">
@@ -259,18 +279,37 @@ export function AssessmentStatusPage({
         </section>
       ) : null}
 
-      {assessment?.status === "pending" ? (
-        <section className="stitch-card assessment-loading" role="status">
-          <span className="stitch-spinner" aria-hidden="true" />
-          <p>Your assessment is waiting to be processed.</p>
-        </section>
-      ) : null}
-      {assessment?.status === "processing" ? (
-        <section className="stitch-card assessment-loading" role="status">
-          <span className="stitch-spinner" aria-hidden="true" />
-          <p>
-            Your report is being prepared. This may take a little while.
-          </p>
+      {assessment && progress.length > 0 ? (
+        <section className="assessment-progress-card" aria-label="Assessment progress">
+          <div className="assessment-progress-heading">
+            <span className="assessment-progress-orbit" aria-hidden="true"><span /></span>
+            <div>
+              <p className="stitch-kicker">Your assessment</p>
+              <h3>{assessment.status === "completed" ? "Your report is ready" : "Preparing your report"}</h3>
+              <p>{assessment.status === "pending" ? "Your assessment is in the processing queue." : assessment.status === "processing" ? "We’re organizing the information you shared." : "The assessment stages are complete."}</p>
+            </div>
+          </div>
+          <ol className="assessment-progress-list">
+            {progress.map(({ stage, state, detail }) => (
+              <li className={`assessment-progress-step is-${state}`} key={stage.id}>
+                <span className="assessment-progress-marker" aria-hidden="true">
+                  {state === "completed" ? "✓" : state === "skipped" ? "–" : stage.icon}
+                </span>
+                <div className="assessment-progress-copy">
+                  <div className="assessment-progress-title-row">
+                    <h4><span>{stage.name}</span><span aria-hidden="true"> · </span>{stage.title}</h4>
+                    <span className="assessment-progress-state">
+                      {detail ?? (state === "active" ? "In progress" : state === "completed" ? "Complete" : state === "skipped" ? "Not required" : "Waiting")}
+                    </span>
+                  </div>
+                  <p>{stage.description}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {assessment.status !== "completed" ? (
+            <p className="assessment-progress-footnote">Progress is an illustration while your assessment is processed. The saved report status is authoritative.</p>
+          ) : null}
         </section>
       ) : null}
 

@@ -25,7 +25,7 @@ beforeEach(() => {
   });
 });
 
-describe("real five-stage assessment pipeline (synthetic data only)", () => {
+describe("real assessment pipeline (synthetic data only)", () => {
   integrationTest("runs all graph stages and validates the final report", async () => {
     const result = await runAssessmentGraph({
       assessmentId: "synthetic-pipeline-integration",
@@ -43,15 +43,13 @@ describe("real five-stage assessment pipeline (synthetic data only)", () => {
 
     expect(reportSchema.safeParse(result.report).success).toBe(true);
     expect(result.agentRuns.map((run) => run.stage)).toEqual([
-      "bhasha",
       "lakshan",
       "suraksha",
       "shodh",
       "nidan",
     ]);
-    expect(result.agentRuns.filter((run) => ["bhasha", "lakshan", "suraksha", "nidan"].includes(run.stage)))
+    expect(result.agentRuns.filter((run) => ["lakshan", "suraksha", "nidan"].includes(run.stage)))
       .toEqual(expect.arrayContaining([
-        expect.objectContaining({ stage: "bhasha", provider: expect.stringMatching(/^(groq|gemini)$/) }),
         expect.objectContaining({ stage: "lakshan", provider: expect.stringMatching(/^(groq|gemini)$/) }),
         expect.objectContaining({ stage: "suraksha", provider: expect.stringMatching(/^(groq|gemini)$/) }),
         expect.objectContaining({ stage: "nidan", provider: expect.stringMatching(/^(groq|gemini)$/) }),

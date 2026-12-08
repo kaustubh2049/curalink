@@ -118,14 +118,23 @@ export interface AssessmentReport {
   }[];
 }
 
+export interface AssessmentAgentRun {
+  stage: "bhasha" | "lakshan" | "suraksha" | "shodh" | "nidan";
+  provider: "groq" | "gemini" | "pubmed" | "none";
+  model: string;
+  status: "completed" | "skipped" | "unavailable";
+}
+
 export interface AssessmentRecord {
   _id: string;
   symptoms: AssessmentSymptoms;
   inputLanguage: string;
   preferredLanguage: string;
   status: AssessmentStatus;
+  agentRuns?: AssessmentAgentRun[];
   result?: AssessmentReport | null;
   createdAt: string;
+  processingStartedAt?: string;
   completedAt?: string;
   lastError?: string | null;
 }
@@ -284,10 +293,19 @@ function isAssessmentRecord(value: unknown): value is AssessmentRecord {
     typeof value.inputLanguage === "string" &&
     typeof value.preferredLanguage === "string" &&
     isAssessmentStatus(value.status) &&
+    (value.agentRuns === undefined ||
+      (Array.isArray(value.agentRuns) && value.agentRuns.every((run) =>
+        isRecord(run) &&
+        (run.stage === "bhasha" || run.stage === "lakshan" || run.stage === "suraksha" || run.stage === "shodh" || run.stage === "nidan") &&
+        (run.provider === "groq" || run.provider === "gemini" || run.provider === "pubmed" || run.provider === "none") &&
+        typeof run.model === "string" &&
+        (run.status === "completed" || run.status === "skipped" || run.status === "unavailable")
+      ))) &&
     (value.result === undefined ||
       value.result === null ||
       isAssessmentReport(value.result)) &&
     typeof value.createdAt === "string" &&
+    (value.processingStartedAt === undefined || typeof value.processingStartedAt === "string") &&
     (value.completedAt === undefined ||
       typeof value.completedAt === "string") &&
     (value.lastError === undefined ||

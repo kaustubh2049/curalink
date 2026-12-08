@@ -10,6 +10,11 @@ import {
   type SymptomPayload,
 } from "@/server/assessments/agents/contracts";
 
+const bhashaModelOutputSchema = bhashaOutputSchema.omit({
+  originalSymptomText: true,
+  declaredLanguage: true,
+});
+
 export interface BhashaInput {
   symptoms: SymptomPayload;
   inputLanguage: AssessmentLanguage;
@@ -26,7 +31,7 @@ export async function runBhashaAgent(input: BhashaInput) {
   const originalSymptomText = JSON.stringify(checkedInput.symptoms);
   const prompt = `You are Bhasha, a cautious language-understanding agent for a patient symptom assessment.
 ${UNTRUSTED_DATA_RULES}
-Understand the symptoms in the declared input language. Provide a concise normalized description in English for downstream analysis while preserving the patient's original text exactly. Keep the declared input language separate from any detected language. Mark ambiguous expressions and uncertainty; do not guess a medical meaning. Normalization is an interpretation, not a medically verified fact. Return only the requested structured object.
+Understand the symptoms in the declared input language. Provide a concise normalized description in English for downstream analysis. The application preserves the exact submitted text and declared language separately, so do not reproduce either in the output. Keep the declared language separate from any detected language. Mark ambiguous expressions and uncertainty; do not guess a medical meaning. Normalization is an interpretation, not a medically verified fact. Return only the requested structured object.
 
 ${jsonBlock("Declared input language", checkedInput.inputLanguage)}
 ${jsonBlock("Original symptom payload; preserve its exact serialized value", checkedInput.symptoms)}
@@ -34,7 +39,7 @@ ${jsonBlock("Original symptom payload; preserve its exact serialized value", che
 `;
   const result = await invokeStructuredWithFallback(
     prompt,
-    bhashaOutputSchema,
+    bhashaModelOutputSchema,
     undefined,
     "BhashaOutput",
   );
@@ -50,6 +55,9 @@ ${jsonBlock("Original symptom payload; preserve its exact serialized value", che
       provider: result.provider,
       model: result.model,
       status: "completed" as const,
+      latencyMs: result.latencyMs,
+      retryCount: result.retryCount,
+      ...(result.tokenUsage ? { tokenUsage: result.tokenUsage } : {}),
     },
   };
 }

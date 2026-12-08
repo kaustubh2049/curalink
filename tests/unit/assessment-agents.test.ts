@@ -18,6 +18,9 @@ vi.mock("@/server/assessments/llm/structured-output", () => ({
       output: schema.parse(response),
       provider: "groq",
       model: "test-groq-model",
+      agent: "test-agent",
+      latencyMs: 0,
+      retryCount: 0,
     };
   },
 }));
@@ -63,8 +66,22 @@ function bhashaOutput(inputLanguage = "English", text = JSON.stringify(symptoms)
   };
 }
 
+function bhashaModelOutput(inputLanguage = "English", text = JSON.stringify(symptoms)) {
+  const full = bhashaOutput(inputLanguage, text);
+  return {
+    detectedLanguage: full.detectedLanguage,
+    normalizedSymptomDescription: full.normalizedSymptomDescription,
+    interpretations: full.interpretations,
+    translationUncertainty: full.translationUncertainty,
+    ambiguousExpressions: full.ambiguousExpressions,
+    clarificationRequired: full.clarificationRequired,
+    clarificationQuestions: full.clarificationQuestions,
+  };
+}
+
 function lakshanOutput(): LakshanOutput {
   return {
+    researchSearchTerms: ["headache"],
     structuredSymptoms: [{ symptom: "Headache", bodyLocation: null, associatedSymptoms: [], negativeSymptoms: [], evidence: "Headache" }],
     reportedDuration: symptoms.duration,
     reportedSeverity: symptoms.severity,
@@ -114,17 +131,19 @@ describe("five assessment agents", () => {
   it.each(languageSymptomExamples)("Bhasha preserves original $language input", async ({ language, symptom }) => {
     const inputSymptoms = { ...symptoms, primary: symptom };
     const original = JSON.stringify(inputSymptoms);
-    mocks.responses.push(bhashaOutput(language, original));
+    mocks.responses.push(bhashaModelOutput(language, original));
 
     const result = await runBhashaAgent({ symptoms: inputSymptoms, inputLanguage: language });
 
     expect(result.output.originalSymptomText).toBe(original);
     expect(result.output.declaredLanguage).toBe(language);
     expect(result.run.provider).toBe("groq");
+    expect(mocks.prompts[0]).not.toContain("originalSymptomText");
+    expect(mocks.prompts[0].split(original)).toHaveLength(2);
   });
 
   it("uses the validated patient payload as the authoritative original text and language", async () => {
-    mocks.responses.push(bhashaOutput("Hindi", "model changed the original payload"));
+    mocks.responses.push(bhashaModelOutput("Hindi", "model changed the original payload"));
 
     const result = await runBhashaAgent({ symptoms, inputLanguage: "English" });
 
@@ -134,7 +153,7 @@ describe("five assessment agents", () => {
 
   it("Bhasha keeps unclear expressions marked as uncertain", async () => {
     mocks.responses.push({
-      ...bhashaOutput(),
+      ...bhashaModelOutput(),
       interpretations: [{ originalPhrase: "head feels strange", normalizedMeaning: "Unclear sensation", certainty: "ambiguous" }],
       translationUncertainty: "some",
       ambiguousExpressions: ["head feels strange"],
@@ -157,7 +176,8 @@ describe("five assessment agents", () => {
     });
     const result = await runLakshanAgent({
       symptoms,
-      bhasha: bhashaOutput(),
+      inputLanguage: "English",
+      preferredLanguage: "English",
       medicalContext,
     });
     expect(result.output.reportedDuration).toBe("2 days");
@@ -165,6 +185,47 @@ describe("five assessment agents", () => {
     expect(result.output.structuredSymptoms).toHaveLength(1);
     expect(result.output.relevantMedicalHistory).toEqual(["Asthma"]);
     expect(result.run.stage).toBe("lakshan");
+    expect(mocks.prompts[0].split(JSON.stringify(symptoms))).toHaveLength(2);
+  });
+
+  it.each([
+    {
+      language: "Marathi" as const,
+      phrase: "Mala don divasapasun dok dukhtay ani ulti sarkha hotay.",
+      findings: [
+        { symptom: "डोकेदुखी", bodyLocation: null, associatedSymptoms: [], negativeSymptoms: [], evidence: "dok dukhtay" },
+        { symptom: "मळमळ", bodyLocation: null, associatedSymptoms: [], negativeSymptoms: [], evidence: "ulti sarkha hotay" },
+      ],
+    },
+    {
+      language: "Hindi" as const,
+      phrase: "Kal se सिर दर्द ho raha hai and nausea jaisa lag raha hai",
+      findings: [
+        { symptom: "सिरदर्द", bodyLocation: null, associatedSymptoms: [], negativeSymptoms: [], evidence: "सिर दर्द" },
+        { symptom: "मतली", bodyLocation: null, associatedSymptoms: [], negativeSymptoms: [], evidence: "nausea jaisa lag raha hai" },
+      ],
+    },
+  ])("Lakshan directly understands $language and mixed-language symptom input", async ({ language, phrase, findings }) => {
+    const localSymptoms = { ...symptoms, primary: phrase };
+    mocks.responses.push({
+      ...lakshanOutput(),
+      structuredSymptoms: findings,
+      researchSearchTerms: ["headache", "nausea"],
+    });
+    const result = await runLakshanAgent({
+      symptoms: localSymptoms,
+      inputLanguage: language,
+      preferredLanguage: language,
+      medicalContext,
+    });
+
+    expect(mocks.prompts[0]).toContain(phrase);
+    expect(mocks.prompts[0]).toContain(`directly in ${language}`);
+    expect(mocks.prompts[0]).toContain(`in ${language}`);
+    expect(result.output.structuredSymptoms.map((item) => item.symptom)).toEqual(
+      findings.map((item) => item.symptom),
+    );
+    expect(result.output.reportedDuration).toBe("2 days");
   });
 
   it("Suraksha retains urgency and patient-facing next steps", async () => {
@@ -174,7 +235,6 @@ describe("five assessment agents", () => {
     });
     const result = await runSurakshaAgent({
       symptoms,
-      bhasha: bhashaOutput(),
       lakshan: lakshanOutput(),
       medicalContext,
       preferredLanguage: "English",
@@ -183,6 +243,9 @@ describe("five assessment agents", () => {
     expect(result.output.warningSigns).toContain("A possible emergency warning sign.");
     expect(result.output.recommendedNextSteps).toHaveLength(1);
     expect(result.output.relevantRiskFactors).toEqual(["Asthma"]);
+    expect(mocks.prompts[0]).toContain("Asthma");
+    expect(mocks.prompts[0]).toContain("Lakshan structured findings");
+    expect(mocks.prompts[0]).not.toContain("Bhasha interpretation");
   });
 
   it("Shodh returns an explicit unavailable result when PubMed retrieval fails", async () => {
@@ -216,6 +279,8 @@ describe("five assessment agents", () => {
     const result = await runShodhAgent(lakshanOutput());
     expect(result.output.sources.map((source) => source.pmid)).toEqual(["123456"]);
     expect(result.output.status).toBe("available");
+    expect(mocks.prompts[0]).not.toContain("relevantMedicalHistory");
+    expect(mocks.prompts[0]).not.toContain("reportedVersusInferred");
   });
 
   it("Nidan preserves Suraksha emergency urgency and attaches only verified citations", async () => {
@@ -224,7 +289,6 @@ describe("five assessment agents", () => {
       symptoms,
       inputLanguage: "English",
       preferredLanguage: "English",
-      bhasha: bhashaOutput(),
       lakshan: lakshanOutput(),
       shodh: shodhOutput("skipped"),
       suraksha: surakshaOutput("emergency"),
@@ -232,5 +296,37 @@ describe("five assessment agents", () => {
     expect(result.output.urgency).toBe("emergency");
     expect(result.output.recommendations).toContain("Discuss persistent symptoms with a clinician.");
     expect(result.output.researchSources).toBeUndefined();
+    expect(mocks.prompts[0]).not.toContain("Bhasha interpretation");
+  });
+
+  it("Nidan omits full abstracts from its prompt but keeps verified abstracts in the report", async () => {
+    const abstract = "A synthetic retrieved abstract for report retention.";
+    mocks.responses.push(reportOutput());
+    const result = await runNidanAgent({
+      symptoms,
+      inputLanguage: "English",
+      preferredLanguage: "English",
+      lakshan: lakshanOutput(),
+      shodh: {
+        status: "available",
+        query: "headache",
+        evidenceSummary: "The study provides general symptom context.",
+        message: "General context only.",
+        sources: [{
+          title: "Synthetic title",
+          authors: ["Author"],
+          journal: "Journal",
+          publicationDate: "2025",
+          pmid: "123456",
+          doi: null,
+          url: "https://pubmed.ncbi.nlm.nih.gov/123456/",
+          abstract,
+          relevanceSummary: "General context.",
+        }],
+      },
+      suraksha: surakshaOutput(),
+    });
+    expect(mocks.prompts[0]).not.toContain(abstract);
+    expect(result.output.researchSources?.[0]?.abstract).toBe(abstract);
   });
 });

@@ -105,10 +105,13 @@ function apiParameters(): URLSearchParams {
 }
 
 function buildQuery(lakshan: LakshanOutput): string {
-  const phrases = [
-    ...lakshan.structuredSymptoms.map((item) => item.symptom),
-    ...lakshan.structuredSymptoms.flatMap((item) => item.associatedSymptoms),
-  ]
+  const researchTerms = lakshan.researchSearchTerms.length
+    ? lakshan.researchSearchTerms
+    : [
+        ...lakshan.structuredSymptoms.map((item) => item.symptom),
+        ...lakshan.structuredSymptoms.flatMap((item) => item.associatedSymptoms),
+      ];
+  const phrases = researchTerms
     .map((phrase) => phrase.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim())
     .filter(Boolean)
     .slice(0, 4);

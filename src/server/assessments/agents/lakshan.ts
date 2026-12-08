@@ -2,11 +2,11 @@ import { z } from "zod";
 
 import { jsonBlock, UNTRUSTED_DATA_RULES } from "@/server/assessments/agents/prompts";
 import {
-  bhashaOutputSchema,
+  assessmentLanguageSchema,
   lakshanOutputSchema,
   medicalContextSchema,
   symptomPayloadSchema,
-  type BhashaOutput,
+  type AssessmentLanguage,
   type MedicalContext,
   type SymptomPayload,
 } from "@/server/assessments/agents/contracts";
@@ -18,7 +18,8 @@ import type { StructuredOutputProviders } from "@/server/assessments/llm/structu
 
 export interface LakshanInput {
   symptoms: SymptomPayload;
-  bhasha: BhashaOutput;
+  inputLanguage: AssessmentLanguage;
+  preferredLanguage: AssessmentLanguage;
   medicalContext: MedicalContext;
 }
 
@@ -46,10 +47,13 @@ export function createLakshanOutputSchema(symptoms: SymptomPayload) {
 export function createLakshanPrompt(input: LakshanInput): string {
   return `You are Lakshan, a symptom-structuring agent.
 ${UNTRUSTED_DATA_RULES}
-Extract only patient-reported symptoms, locations, associated symptoms, and clearly stated negative symptoms. Keep the source evidence close to the patient's input. Do not infer absent symptoms. Use the explicitly submitted duration, severity, and onset exactly as given. List missing information as missing. Include relevant history, medications, and allergies only when present in the supplied medical context. Do not make a diagnosis. Return only the requested structured object.
+Understand the original patient wording directly in ${input.inputLanguage}; it may contain informal spelling, transliteration, regional expressions, or code-switching between Indian languages and English. Do not translate the whole response into English and back. Write normalized symptom labels and patient-facing clinical text in ${input.preferredLanguage}. Keep each evidence value as a short verbatim phrase from the original input. Extract only patient-reported symptoms, locations, associated symptoms, and clearly stated negative symptoms. Do not infer absent symptoms or change uncertainty. Use explicitly submitted duration, severity, and onset exactly as given. List missing information in ${input.preferredLanguage}. Copy relevant medical history, medication, and allergy entries verbatim from the supplied context. Do not make a diagnosis.
+
+For PubMed retrieval only, provide up to ten concise English researchSearchTerms corresponding only to structured symptoms supported by the evidence phrases. These terms are search metadata, not additional patient facts. Do not add a search term for a symptom that is not supported by evidence. Return only the requested structured object.
 
 ${jsonBlock("Original symptom payload", input.symptoms)}
-${jsonBlock("Bhasha interpretation; translation is uncertain when marked", input.bhasha)}
+${jsonBlock("Declared language of the original input", input.inputLanguage)}
+${jsonBlock("Preferred language for normalized patient-facing text", input.preferredLanguage)}
 ${jsonBlock("Minimized patient medical context", input.medicalContext)}
 
 `;
@@ -62,7 +66,8 @@ export async function runLakshanAgent(
   const checkedInput = z
     .object({
       symptoms: symptomPayloadSchema,
-      bhasha: bhashaOutputSchema,
+      inputLanguage: assessmentLanguageSchema,
+      preferredLanguage: assessmentLanguageSchema,
       medicalContext: medicalContextSchema,
     })
     .strict()
@@ -82,11 +87,6 @@ export async function runLakshanAgent(
     ...checkedInput.symptoms.additional,
     checkedInput.symptoms.bodyLocation ?? "",
     checkedInput.symptoms.notes ?? "",
-    ...checkedInput.bhasha.interpretations.flatMap((item) => [
-      item.originalPhrase,
-      item.normalizedMeaning,
-    ]),
-    checkedInput.bhasha.normalizedSymptomDescription,
   ].filter(Boolean);
   const contextValues = (values: string[], available: string[]) =>
     values.filter((value) =>
@@ -94,9 +94,9 @@ export async function runLakshanAgent(
     );
   const output = lakshanOutputSchema.parse({
     ...result.output,
+    researchSearchTerms: result.output.researchSearchTerms.slice(0, 10),
     structuredSymptoms: result.output.structuredSymptoms
       .filter((item) => appearsInSources(item.evidence, symptomSources))
-      .filter((item) => appearsInSources(item.symptom, symptomSources))
       .map((item) => ({
         ...item,
         bodyLocation:
@@ -131,6 +131,9 @@ export async function runLakshanAgent(
       provider: result.provider,
       model: result.model,
       status: "completed" as const,
+      latencyMs: result.latencyMs,
+      retryCount: result.retryCount,
+      ...(result.tokenUsage ? { tokenUsage: result.tokenUsage } : {}),
     },
   };
 }

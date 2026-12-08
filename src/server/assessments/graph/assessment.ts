@@ -6,7 +6,6 @@ import { reportSchema } from "@/server/ai/assessment-report";
 import {
   agentRunSchema,
   assessmentLanguageSchema,
-  bhashaOutputSchema,
   lakshanOutputSchema,
   medicalContextSchema,
   shodhOutputSchema,
@@ -15,7 +14,6 @@ import {
   type AgentRun,
   type MedicalContext,
 } from "@/server/assessments/agents/contracts";
-import { runBhashaAgent } from "@/server/assessments/agents/bhasha";
 import { runLakshanAgent } from "@/server/assessments/agents/lakshan";
 import { runNidanAgent } from "@/server/assessments/agents/nidan";
 import { runShodhAgent } from "@/server/assessments/agents/shodh";
@@ -29,7 +27,6 @@ const AssessmentGraphState = new StateSchema({
   inputLanguage: assessmentLanguageSchema,
   preferredLanguage: assessmentLanguageSchema,
   medicalContext: medicalContextSchema,
-  bhasha: z.optional(bhashaOutputSchema),
   lakshan: z.optional(lakshanOutputSchema),
   suraksha: z.optional(surakshaOutputSchema),
   shodh: z.optional(shodhOutputSchema),
@@ -51,23 +48,14 @@ function createAssessmentGraph(
   assessmentId: string,
 ) {
   return new StateGraph(AssessmentGraphState)
-    .addNode("bhasha_agent", async (state) => {
-      logAssessmentOperation("SUCCESS", "LangGraph initial state validation successful.", assessmentId);
-      setActiveStage("Bhasha");
-      logAssessmentOperation("INFO", "Bhasha invocation started.", assessmentId);
-      const result = await runBhashaAgent({
-        symptoms: state.symptoms,
-        inputLanguage: state.inputLanguage,
-      });
-      logAssessmentOperation("SUCCESS", "Bhasha output validated.", assessmentId);
-      return { bhasha: result.output, agentRuns: appendRun(state.agentRuns, result.run) };
-    })
     .addNode("lakshan_agent", async (state) => {
+      logAssessmentOperation("SUCCESS", "LangGraph initial state validation successful.", assessmentId);
       setActiveStage("Lakshan");
       logAssessmentOperation("INFO", "Lakshan invocation started.", assessmentId);
       const result = await runLakshanAgent({
         symptoms: state.symptoms,
-        bhasha: required(state.bhasha, "Bhasha"),
+        inputLanguage: state.inputLanguage,
+        preferredLanguage: state.preferredLanguage,
         medicalContext: state.medicalContext,
       });
       logAssessmentOperation("SUCCESS", "Lakshan output validated.", assessmentId);
@@ -78,7 +66,6 @@ function createAssessmentGraph(
       logAssessmentOperation("INFO", "Suraksha invocation started.", assessmentId);
       const result = await runSurakshaAgent({
         symptoms: state.symptoms,
-        bhasha: required(state.bhasha, "Bhasha"),
         lakshan: required(state.lakshan, "Lakshan"),
         medicalContext: state.medicalContext,
         preferredLanguage: state.preferredLanguage,
@@ -107,6 +94,8 @@ function createAssessmentGraph(
         provider: "none",
         model: "not-run",
         status: "skipped",
+        latencyMs: 0,
+        retryCount: 0,
       });
       return { shodh: output, agentRuns: appendRun(state.agentRuns, run) };
     })
@@ -117,7 +106,6 @@ function createAssessmentGraph(
         symptoms: state.symptoms,
         inputLanguage: state.inputLanguage,
         preferredLanguage: state.preferredLanguage,
-        bhasha: required(state.bhasha, "Bhasha"),
         lakshan: required(state.lakshan, "Lakshan"),
         shodh: required(state.shodh, "Shodh"),
         suraksha: required(state.suraksha, "Suraksha"),
@@ -128,8 +116,7 @@ function createAssessmentGraph(
         agentRuns: appendRun(state.agentRuns, result.run),
       };
     })
-    .addEdge(START, "bhasha_agent")
-    .addEdge("bhasha_agent", "lakshan_agent")
+    .addEdge(START, "lakshan_agent")
     .addEdge("lakshan_agent", "suraksha_agent")
     .addConditionalEdges(
       "suraksha_agent",
@@ -191,7 +178,7 @@ function toPlainSymptoms(value: unknown): unknown {
   return typeof toObject === "function" ? toObject.call(value) : value;
 }
 
-/** Runs the typed five-stage patient assessment graph. */
+/** Runs Lakshan, Suraksha, conditional Shodh, and Nidan. */
 export async function runAssessmentGraph(
   input: RunAssessmentGraphInput,
 ): Promise<RunAssessmentGraphResult> {
@@ -253,6 +240,6 @@ export async function runAssessmentGraph(
     throw error;
   }
   const report = reportSchema.parse(result.finalReport);
-  const agentRuns = z.array(agentRunSchema).length(5).parse(result.agentRuns);
+  const agentRuns = z.array(agentRunSchema).length(4).parse(result.agentRuns);
   return { report, agentRuns };
 }

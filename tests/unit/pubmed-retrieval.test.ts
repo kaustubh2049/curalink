@@ -4,6 +4,7 @@ import { retrievePubMedArticles } from "@/server/assessments/research/pubmed";
 import type { LakshanOutput } from "@/server/assessments/agents/contracts";
 
 const lakshan: LakshanOutput = {
+  researchSearchTerms: ["headache"],
   structuredSymptoms: [{
     symptom: "headache",
     bodyLocation: null,
@@ -22,6 +23,26 @@ const lakshan: LakshanOutput = {
 };
 
 describe("PubMed retrieval", () => {
+  it("uses Lakshan's English search metadata for native-language symptoms", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ esearchresult: { idlist: [] } })));
+    const result = await retrievePubMedArticles({
+      ...lakshan,
+      researchSearchTerms: ["headache", "nausea"],
+      structuredSymptoms: [{
+        symptom: "डोकेदुखी",
+        bodyLocation: null,
+        associatedSymptoms: [],
+        negativeSymptoms: [],
+        evidence: "dok dukhtay",
+      }],
+    }, fetcher as typeof fetch);
+
+    expect(result.query).toContain("headache[Title/Abstract]");
+    expect(result.query).toContain("nausea[Title/Abstract]");
+    expect(result.query).not.toContain("डोकेदुखी");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("retrieves bounded PubMed XML records and extracts source metadata", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ esearchresult: { idlist: ["123456", "987654"] } })))

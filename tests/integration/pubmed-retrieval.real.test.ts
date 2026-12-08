@@ -8,6 +8,7 @@ const enabled = process.env.RUN_PUBMED_INTEGRATION === "true";
 if (enabled) loadLocalIntegrationEnv();
 
 const syntheticLakshan: LakshanOutput = {
+  researchSearchTerms: ["headache"],
   structuredSymptoms: [{
     symptom: "headache",
     bodyLocation: null,

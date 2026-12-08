@@ -32,7 +32,7 @@ export async function GET(request: Request, context: RouteContext) {
       patientId: user._id,
     })
       .select(
-        "symptoms inputLanguage preferredLanguage status result createdAt completedAt lastError",
+        "symptoms inputLanguage preferredLanguage status result createdAt processingStartedAt completedAt lastError agentRuns.stage agentRuns.provider agentRuns.model agentRuns.status",
       )
       .lean();
 

@@ -3278,6 +3278,239 @@ h3 {
   font-size: 0.85rem;
 }
 
+.assessment-progress-card {
+  --assessment-blue: #5267f2;
+  --assessment-ink: #19324b;
+  --assessment-muted: #6d8092;
+  overflow: hidden;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid #d9e7ef;
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(135, 209, 204, 0.19), transparent 15rem),
+    linear-gradient(135deg, #fbfdff 0%, #f4f9fc 100%);
+  box-shadow: 0 18px 45px rgba(25, 50, 75, 0.08);
+}
+
+.assessment-progress-heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.assessment-progress-heading h3 {
+  margin: 0.15rem 0 0.35rem;
+  color: var(--assessment-ink);
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+}
+
+.assessment-progress-heading p:last-child,
+.assessment-progress-copy p {
+  margin: 0;
+  color: var(--assessment-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.assessment-progress-heading .stitch-kicker {
+  margin: 0;
+  color: var(--assessment-blue);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.assessment-progress-orbit {
+  position: relative;
+  display: grid;
+  flex: 0 0 3.5rem;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border: 1px solid rgba(82, 103, 242, 0.25);
+  border-radius: 50%;
+  background: rgba(82, 103, 242, 0.08);
+}
+
+.assessment-progress-orbit::before,
+.assessment-progress-orbit::after,
+.assessment-progress-orbit span {
+  position: absolute;
+  content: "";
+  border-radius: 50%;
+}
+
+.assessment-progress-orbit::before {
+  inset: 0.35rem;
+  border: 2px solid transparent;
+  border-top-color: var(--assessment-blue);
+  animation: assessment-orbit-spin 2.2s linear infinite;
+}
+
+.assessment-progress-orbit::after {
+  inset: 0.75rem;
+  border: 1px solid rgba(82, 103, 242, 0.35);
+}
+
+.assessment-progress-orbit span {
+  width: 0.45rem;
+  height: 0.45rem;
+  background: #84c9c2;
+  box-shadow: 0 0 0 0.25rem rgba(132, 201, 194, 0.15);
+}
+
+.assessment-progress-list {
+  position: relative;
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assessment-progress-list::before {
+  position: absolute;
+  top: 1.45rem;
+  bottom: 1.45rem;
+  left: 1.34rem;
+  width: 2px;
+  background: #dce8ee;
+  content: "";
+}
+
+.assessment-progress-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.75rem;
+  min-height: 4.6rem;
+  padding: 0.45rem 0;
+  color: var(--assessment-muted);
+}
+
+.assessment-progress-marker {
+  z-index: 1;
+  display: grid;
+  width: 2.7rem;
+  height: 2.7rem;
+  place-items: center;
+  border: 1px solid #d7e3eb;
+  border-radius: 50%;
+  background: #fff;
+  color: #8293a1;
+  font-size: 0.85rem;
+  font-weight: 750;
+  transition: color 240ms ease, border-color 240ms ease, background 240ms ease, transform 240ms ease;
+}
+
+.assessment-progress-copy {
+  align-self: center;
+  min-width: 0;
+  padding: 0.35rem 0;
+}
+
+.assessment-progress-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.assessment-progress-title-row h4 {
+  margin: 0 0 0.25rem;
+  color: #536b7c;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.assessment-progress-title-row h4 span:first-child {
+  color: var(--assessment-ink);
+  font-weight: 750;
+}
+
+.assessment-progress-state {
+  flex: 0 0 auto;
+  color: #8798a5;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.assessment-progress-step.is-active .assessment-progress-marker {
+  transform: scale(1.05);
+  border-color: var(--assessment-blue);
+  background: var(--assessment-blue);
+  color: #fff;
+  box-shadow: 0 0 0 0.3rem rgba(82, 103, 242, 0.13);
+  animation: assessment-step-pulse 1.8s ease-in-out infinite;
+}
+
+.assessment-progress-step.is-active .assessment-progress-title-row h4,
+.assessment-progress-step.is-active .assessment-progress-state {
+  color: var(--assessment-blue);
+}
+
+.assessment-progress-step.is-completed .assessment-progress-marker {
+  border-color: #70b9ae;
+  background: #e6f6f2;
+  color: #208272;
+}
+
+.assessment-progress-step.is-skipped .assessment-progress-marker {
+  border-color: #e1d9c7;
+  background: #f8f4e9;
+  color: #8a7440;
+}
+
+.assessment-progress-step.is-skipped .assessment-progress-state {
+  color: #8a7440;
+}
+
+.assessment-progress-footnote {
+  margin: 1rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid #e3edf2;
+  color: #7c8e9a;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+@keyframes assessment-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes assessment-step-pulse {
+  50% { box-shadow: 0 0 0 0.5rem rgba(82, 103, 242, 0.04); }
+}
+
+@media (max-width: 540px) {
+  .assessment-progress-card {
+    padding: 1.1rem;
+  }
+
+  .assessment-progress-title-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .assessment-progress-step {
+    min-height: 5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assessment-progress-orbit::before,
+  .assessment-progress-step.is-active .assessment-progress-marker {
+    animation: none;
+  }
+
+  .assessment-progress-marker {
+    transition: none;
+  }
+}
+
 .stitch-spinner {
   width: 32px;
   height: 32px;

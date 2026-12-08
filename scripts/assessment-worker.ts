@@ -1,107 +1,30 @@
 import { loadEnvConfig } from "@next/env";
-import mongoose, { type HydratedDocument, type QueryFilter } from "mongoose";
+import mongoose from "mongoose";
 
 import connectDB from "../src/server/db/mongodb";
-import Assessment from "../src/server/models/Assessment";
-import type { IAssessment } from "../src/server/models/Assessment";
 import { processAssessment } from "../src/server/assessments/process-assessment";
+import { claimNextAssessment, releaseUnstartedClaim } from "../src/server/assessments/worker-claims";
 import { logAssessmentOperation } from "../src/server/ai/assessment-logger";
 
 loadEnvConfig(process.cwd());
 
 const POLL_INTERVAL = 3000;
-const JOB_LOCK_MINUTES = 10;
-
 let stopping = false;
 
-type ClaimedAssessment = HydratedDocument<IAssessment>;
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function claimNextAssessment(): Promise<{
-  assessment: ClaimedAssessment;
-  recoveredStaleLock: boolean;
-} | null> {
-  const staleLockTime = new Date(Date.now() - JOB_LOCK_MINUTES * 60 * 1000);
-  const candidate = await Assessment.findOne({
-    $or: [
-      { status: "pending" },
-      {
-        status: "processing",
-        $or: [
-          { lockedAt: { $lt: staleLockTime } },
-          { lockedAt: { $exists: false } },
-        ],
-      },
-    ],
-  })
-    .sort({ createdAt: 1 })
-    .select("_id status lockedAt");
-
-  if (!candidate) {
-    return null;
-  }
-
-  const recoveredStaleLock = candidate.status === "processing";
-  const ownershipFilter: QueryFilter<IAssessment> = recoveredStaleLock
-    ? {
-        _id: candidate._id,
-        status: "processing",
-        ...(candidate.lockedAt
-          ? { lockedAt: candidate.lockedAt }
-          : { lockedAt: { $exists: false } }),
-      }
-    : { _id: candidate._id, status: "pending" };
-  const lockTime = new Date();
-  const assessment = await Assessment.findOneAndUpdate(
-    ownershipFilter,
-    {
-      $set: {
-        status: "processing",
-        lockedAt: lockTime,
-        processingStartedAt: lockTime,
-        lastError: null,
-      },
-      $inc: { attempts: 1 },
-    },
-    { new: true },
-  );
-
-  return assessment ? { assessment, recoveredStaleLock } : null;
-}
-
-async function releaseUnstartedClaim(
-  assessment: ClaimedAssessment,
-): Promise<boolean> {
-  const lockTime = assessment.lockedAt;
-  if (!lockTime) {
-    return false;
-  }
-
-  const update = await Assessment.updateOne(
-    {
-      _id: assessment._id,
-      status: "processing",
-      lockedAt: lockTime,
-    },
-    {
-      $set: {
-        status: "pending",
-        lockedAt: null,
-      },
-    },
-  );
-  return update.modifiedCount > 0;
-}
 
 async function startWorker(): Promise<void> {
   logAssessmentOperation("INFO", "Assessment worker starting.");
 
   try {
     await connectDB();
-    logAssessmentOperation("SUCCESS", "MongoDB connection successful.");
+    logAssessmentOperation(
+      "SUCCESS",
+      `MongoDB connection successful [database:${mongoose.connection.name || "unknown"}].`,
+    );
 
     let waitingLogged = false;
+    let activeAssessmentId: string | undefined;
     while (!stopping) {
       try {
         const claimed = await claimNextAssessment();
@@ -110,7 +33,7 @@ async function startWorker(): Promise<void> {
           if (!waitingLogged) {
             logAssessmentOperation(
               "INFO",
-              "Worker waiting for pending assessments.",
+              `Worker waiting for pending assessments [database:${mongoose.connection.name || "unknown"}].`,
             );
             waitingLogged = true;
           }
@@ -131,6 +54,7 @@ async function startWorker(): Promise<void> {
         }
 
         const assessmentId = claimed.assessment._id.toString();
+        activeAssessmentId = assessmentId;
         waitingLogged = false;
         if (claimed.recoveredStaleLock) {
           logAssessmentOperation(
@@ -152,11 +76,20 @@ async function startWorker(): Promise<void> {
         );
 
         await processAssessment(claimed.assessment);
-      } catch {
+        activeAssessmentId = undefined;
+      } catch (error) {
+        const errorName = error instanceof Error ? error.name : "UnknownError";
+        const errorCode =
+          typeof error === "object" && error !== null && "code" in error &&
+          (typeof error.code === "string" || typeof error.code === "number")
+            ? String(error.code).slice(0, 60)
+            : undefined;
         logAssessmentOperation(
           "ERROR",
-          "Worker could not claim or process the next assessment; retrying.",
+          `Worker could not claim or process the next assessment; retrying [error:${errorName}]${errorCode ? ` [code:${errorCode}]` : ""}.`,
+          activeAssessmentId,
         );
+        activeAssessmentId = undefined;
         await sleep(5000);
       }
     }

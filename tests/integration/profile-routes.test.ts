@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   requireUser: vi.fn(),
   connectDB: vi.fn(),
-  processPendingAssessment: vi.fn(),
 }));
 
 vi.mock("@/server/auth/guards", () => ({
@@ -25,10 +24,6 @@ vi.mock("@/server/auth/guards", () => ({
 
 vi.mock("@/server/db/mongodb", () => ({
   default: mocks.connectDB,
-}));
-
-vi.mock("@/server/assessments/process-assessment", () => ({
-  processPendingAssessment: mocks.processPendingAssessment,
 }));
 
 import { PATCH as updatePatientProfile } from "@/app/api/v1/me/patient-profile/route";
@@ -135,14 +130,12 @@ beforeAll(async () => {
 
 beforeEach(() => {
   mocks.connectDB.mockResolvedValue(undefined);
-  mocks.processPendingAssessment.mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
   mocks.requireRole.mockReset();
   mocks.requireUser.mockReset();
   mocks.connectDB.mockReset();
-  mocks.processPendingAssessment.mockReset();
 
   await Promise.all([
     Assessment.deleteMany({}),
@@ -711,31 +704,46 @@ describe("GET /api/v1/me", () => {
         expect(await Assessment.countDocuments()).toBe(0);
       });
 
-      it("creates an assessment for a patient with current consent", async () => {
+      it("queues an assessment for the worker and returns pending promptly", async () => {
         const user = await createUser("patient");
         user.aiProcessingConsentVersion = AI_PROCESSING_CONSENT_VERSION;
         user.aiProcessingConsentAcceptedAt = new Date();
         await user.save();
         mocks.requireRole.mockResolvedValue(user);
-        mocks.processPendingAssessment.mockImplementation(async (id) => {
-          await Assessment.updateOne(
-            { _id: id },
-            { $set: { status: "completed" } },
-          );
-        });
-
         const response = await createAssessment(
           postRequest("/api/v1/assessments", submission),
         );
         const body = await responseBody(response);
 
-        expect(response.status).toBe(201);
+        expect(response.status).toBe(202);
         expect(body.data.assessmentId).toBeTruthy();
-        expect(body.data.status).toBe("completed");
-        expect(mocks.processPendingAssessment).toHaveBeenCalledWith(
-          body.data.assessmentId,
-        );
+        expect(body.data.status).toBe("pending");
+        const saved = await Assessment.findById(body.data.assessmentId).lean();
+        expect(saved?.status).toBe("pending");
         expect(await Assessment.countDocuments()).toBe(1);
+      });
+
+      it("accepts concurrent submissions as separate pending worker jobs", async () => {
+        const user = await createUser("patient");
+        user.aiProcessingConsentVersion = AI_PROCESSING_CONSENT_VERSION;
+        user.aiProcessingConsentAcceptedAt = new Date();
+        await user.save();
+        mocks.requireRole.mockResolvedValue(user);
+
+        const [first, second] = await Promise.all([
+          createAssessment(postRequest("/api/v1/assessments", submission)),
+          createAssessment(postRequest("/api/v1/assessments", submission)),
+        ]);
+        const firstBody = await responseBody(first);
+        const secondBody = await responseBody(second);
+        const saved = await Assessment.find({ patientId: user._id }).lean();
+
+        expect([first.status, second.status]).toEqual([202, 202]);
+        expect(firstBody.data.status).toBe("pending");
+        expect(secondBody.data.status).toBe("pending");
+        expect(firstBody.data.assessmentId).not.toBe(secondBody.data.assessmentId);
+        expect(saved).toHaveLength(2);
+        expect(saved.every((assessment) => assessment.status === "pending")).toBe(true);
       });
     });
     expect(storedProfile).not.toHaveProperty("completionStatus");

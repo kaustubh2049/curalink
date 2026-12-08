@@ -13,7 +13,7 @@ export interface GeneratedAssessment {
   agentRuns: AgentRun[];
 }
 
-/** Runs all five assessment stages through the LangGraph workflow. */
+/** Runs the active assessment agents through the LangGraph workflow. */
 export async function generateAssessmentWithFallback(
   assessment: IAssessment,
   medicalContext?: unknown,
@@ -39,7 +39,7 @@ export async function generateAssessmentWithFallback(
 
   logAssessmentOperation(
     "SUCCESS",
-    `Five-stage assessment report generated using ${finalRun.provider} (${finalRun.model}).`,
+    `Assessment report generated using ${finalRun.provider} (${finalRun.model}).`,
     assessmentId,
   );
 

@@ -62,6 +62,7 @@ export const bhashaOutputSchema = z
 
 export const lakshanOutputSchema = z
   .object({
+    researchSearchTerms: z.array(z.string().min(1).max(100)).max(10),
     structuredSymptoms: z
       .array(
         z
@@ -155,6 +156,13 @@ export const agentRunSchema = z
     provider: z.enum(["groq", "gemini", "pubmed", "none"]),
     model: z.string().max(120),
     status: z.enum(["completed", "skipped", "unavailable"]),
+    latencyMs: z.number().int().nonnegative().optional(),
+    retryCount: z.number().int().nonnegative().optional(),
+    tokenUsage: z.object({
+      inputTokens: z.number().int().nonnegative(),
+      outputTokens: z.number().int().nonnegative(),
+      totalTokens: z.number().int().nonnegative(),
+    }).strict().optional(),
   })
   .strict();
 

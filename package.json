@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "worker:assessments": "tsx scripts/assessment-worker.ts",
-    "dev": "next dev --turbopack",
-    "dev:all": "concurrently --kill-others-on-fail --names \"web,worker\" --prefix-colors \"cyan,magenta\" \"npm:dev\" \"npm:worker:assessments\"",
+    "dev": "concurrently --kill-others-on-fail --names \"web,worker\" --prefix-colors \"cyan,magenta\" \"next dev --turbopack\" \"npm:worker:assessments\"",
+    "dev:all": "npm run dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

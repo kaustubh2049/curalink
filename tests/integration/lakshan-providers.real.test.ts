@@ -28,26 +28,10 @@ const symptoms = {
   severity: 2,
   onset: "gradual" as const,
 };
-const bhasha = {
-  originalSymptomText: JSON.stringify(symptoms),
-  declaredLanguage: "English" as const,
-  detectedLanguage: "English",
-  normalizedSymptomDescription: "Mild headache",
-  interpretations: [
-    {
-      originalPhrase: "Mild headache",
-      normalizedMeaning: "Mild headache",
-      certainty: "clear" as const,
-    },
-  ],
-  translationUncertainty: "none" as const,
-  ambiguousExpressions: [],
-  clarificationRequired: false,
-  clarificationQuestions: [],
-};
 const agentInput = {
   symptoms,
-  bhasha,
+  inputLanguage: "English" as const,
+  preferredLanguage: "English" as const,
   medicalContext: {
     conditions: [],
     medications: [],
@@ -58,7 +42,7 @@ const agentInput = {
 };
 
 describe("real Lakshan provider integration (synthetic data only)", () => {
-  integrationTest("returns schema-valid output for a fixed synthetic Bhasha result", async () => {
+  integrationTest("returns schema-valid output from original synthetic patient input", async () => {
     const result = await runLakshanAgent(agentInput);
 
     expect(lakshanOutputSchema.safeParse(result.output).success).toBe(true);

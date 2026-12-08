@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   order: [] as string[],
   risk: "consultation" as "emergency" | "urgent" | "consultation" | "general",
-  invalidBhasha: false,
+  invalidLakshan: false,
   nidanInput: undefined as unknown,
   bhasha: vi.fn(),
   lakshan: vi.fn(),
@@ -29,18 +29,8 @@ const symptoms = {
   severity: 4,
   onset: "gradual" as const,
 };
-const bhashaOutput = {
-  originalSymptomText: JSON.stringify(symptoms),
-  declaredLanguage: "English",
-  detectedLanguage: "English",
-  normalizedSymptomDescription: "Headache",
-  interpretations: [{ originalPhrase: "Headache", normalizedMeaning: "Headache", certainty: "clear" }],
-  translationUncertainty: "none",
-  ambiguousExpressions: [],
-  clarificationRequired: false,
-  clarificationQuestions: [],
-};
 const lakshanOutput = {
+  researchSearchTerms: ["headache"],
   structuredSymptoms: [{ symptom: "Headache", bodyLocation: null, associatedSymptoms: [], negativeSymptoms: [], evidence: "Headache" }],
   reportedDuration: "2 days",
   reportedSeverity: 4,
@@ -76,25 +66,22 @@ const report = {
   disclaimer: "Not a diagnosis.",
 };
 
-function run(stage: "bhasha" | "lakshan" | "suraksha" | "shodh" | "nidan") {
+function run(stage: "lakshan" | "suraksha" | "shodh" | "nidan") {
   return { stage, provider: "groq" as const, model: "mock-model", status: "completed" as const };
 }
 
 beforeEach(() => {
   mocks.order = [];
   mocks.risk = "consultation";
-  mocks.invalidBhasha = false;
+  mocks.invalidLakshan = false;
   mocks.nidanInput = undefined;
-  mocks.bhasha.mockReset().mockImplementation(async () => {
-    mocks.order.push("bhasha");
-    return {
-      output: mocks.invalidBhasha ? { ...bhashaOutput, normalizedSymptomDescription: 2 } : bhashaOutput,
-      run: run("bhasha"),
-    };
-  });
+  mocks.bhasha.mockReset();
   mocks.lakshan.mockReset().mockImplementation(async () => {
     mocks.order.push("lakshan");
-    return { output: lakshanOutput, run: run("lakshan") };
+    return {
+      output: mocks.invalidLakshan ? { ...lakshanOutput, reportedSeverity: "invalid" } : lakshanOutput,
+      run: run("lakshan"),
+    };
   });
   mocks.suraksha.mockReset().mockImplementation(async () => {
     mocks.order.push("suraksha");
@@ -119,15 +106,15 @@ const input = {
   medicalContext: { conditions: ["Asthma"], medications: [], allergies: [], surgeries: [], familyHistory: [] },
 };
 
-describe("LangGraph five-stage assessment workflow", () => {
-  it("runs the normal Bhasha → Lakshan → Suraksha → Shodh → Nidan path", async () => {
+describe("LangGraph assessment workflow", () => {
+  it("runs Lakshan → Suraksha → Shodh → Nidan and never invokes Bhasha", async () => {
     const result = await runAssessmentGraph(input);
-    expect(mocks.order).toEqual(["bhasha", "lakshan", "suraksha", "shodh", "nidan"]);
+    expect(mocks.order).toEqual(["lakshan", "suraksha", "shodh", "nidan"]);
+    expect(mocks.bhasha).not.toHaveBeenCalled();
     expect(result.agentRuns.map((item) => item.stage)).toEqual([
-      "bhasha", "lakshan", "suraksha", "shodh", "nidan",
+      "lakshan", "suraksha", "shodh", "nidan",
     ]);
     expect(mocks.nidanInput).toMatchObject({
-      bhasha: bhashaOutput,
       lakshan: lakshanOutput,
       shodh: shodhOutput,
       suraksha: surakshaOutput,
@@ -150,29 +137,35 @@ describe("LangGraph five-stage assessment workflow", () => {
     });
 
     expect(result.report).toEqual(report);
-    expect(mocks.bhasha).toHaveBeenCalledWith({
+    expect(mocks.bhasha).not.toHaveBeenCalled();
+    expect(mocks.lakshan).toHaveBeenCalledWith({
       symptoms,
       inputLanguage: "English",
+      preferredLanguage: "English",
+      medicalContext: input.medicalContext,
     });
   });
 
   it.each(["urgent", "emergency"] as const)("skips Shodh for %s risk and records the skip", async (risk) => {
     mocks.risk = risk;
     const result = await runAssessmentGraph(input);
-    expect(mocks.order).toEqual(["bhasha", "lakshan", "suraksha", "nidan"]);
-    expect(result.agentRuns[3]).toEqual({
+    expect(mocks.order).toEqual(["lakshan", "suraksha", "nidan"]);
+    expect(result.agentRuns[2]).toEqual({
       stage: "shodh",
       provider: "none",
       model: "not-run",
       status: "skipped",
+      latencyMs: 0,
+      retryCount: 0,
     });
     expect(mocks.nidanInput).toMatchObject({ shodh: { status: "skipped" } });
   });
 
   it("does not continue when a stage returns an invalid structured result", async () => {
-    mocks.invalidBhasha = true;
+    mocks.invalidLakshan = true;
     await expect(runAssessmentGraph(input)).rejects.toThrow();
-    expect(mocks.lakshan).not.toHaveBeenCalled();
+    expect(mocks.bhasha).not.toHaveBeenCalled();
+    expect(mocks.suraksha).not.toHaveBeenCalled();
     expect(mocks.nidan).not.toHaveBeenCalled();
   });
 });

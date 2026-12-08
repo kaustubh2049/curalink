@@ -1,15 +1,13 @@
 import { z } from "zod";
 
 import { reportSchema } from "@/server/ai/assessment-report";
-import { jsonBlock, UNTRUSTED_DATA_RULES } from "@/server/assessments/agents/prompts";
+import { jsonBlock, UNTRUSTED_DATA_RULES, withoutFields } from "@/server/assessments/agents/prompts";
 import {
-  bhashaOutputSchema,
   lakshanOutputSchema,
   researchSourceSchema,
   shodhOutputSchema,
   surakshaOutputSchema,
   symptomPayloadSchema,
-  type BhashaOutput,
   type LakshanOutput,
   type ShodhOutput,
   type SurakshaOutput,
@@ -21,7 +19,6 @@ export interface NidanInput {
   symptoms: SymptomPayload;
   inputLanguage: string;
   preferredLanguage: string;
-  bhasha: BhashaOutput;
   lakshan: LakshanOutput;
   shodh: ShodhOutput;
   suraksha: SurakshaOutput;
@@ -81,13 +78,20 @@ export async function runNidanAgent(input: NidanInput) {
       symptoms: symptomPayloadSchema,
       inputLanguage: z.string().min(2).max(20),
       preferredLanguage: z.string().min(2).max(20),
-      bhasha: bhashaOutputSchema,
       lakshan: lakshanOutputSchema,
       shodh: shodhOutputSchema,
       suraksha: surakshaOutputSchema,
     })
     .strict()
     .parse(input);
+  const shodhSummary = {
+    status: checkedInput.shodh.status,
+    query: checkedInput.shodh.query,
+    evidenceSummary: checkedInput.shodh.evidenceSummary,
+    message: checkedInput.shodh.message,
+    sources: checkedInput.shodh.sources.map((source) => withoutFields(source, ["abstract"])),
+  };
+  const lakshanSummary = withoutFields(checkedInput.lakshan, ["researchSearchTerms"]);
   const prompt = `You are Nidan, the final report aggregation agent. Never state a confirmed diagnosis.
 ${UNTRUSTED_DATA_RULES}
 Synthesize only the validated stage results below. Write the entire report in ${checkedInput.preferredLanguage}. Possible explanations must remain possibilities, not diagnoses. Do not add facts or citations absent from the stage results. If Shodh is empty, unavailable, or skipped, do not imply literature support and say so briefly where relevant. Preserve the Suraksha urgency: never downgrade it. Do not prescribe medicine or dosage. Include uncertainty and an informational disclaimer. Return only the existing patient report fields.
@@ -95,9 +99,8 @@ Synthesize only the validated stage results below. Write the entire report in ${
 ${jsonBlock("Original patient symptom payload", checkedInput.symptoms)}
 ${jsonBlock("Declared input language", checkedInput.inputLanguage)}
 ${jsonBlock("Selected report language", checkedInput.preferredLanguage)}
-${jsonBlock("Validated Bhasha result", checkedInput.bhasha)}
-${jsonBlock("Validated Lakshan result", checkedInput.lakshan)}
-${jsonBlock("Validated Shodh result", checkedInput.shodh)}
+${jsonBlock("Validated Lakshan result", lakshanSummary)}
+${jsonBlock("Validated Shodh evidence summary and citation metadata", shodhSummary)}
 ${jsonBlock("Validated Suraksha result", checkedInput.suraksha)}
 
 `;
@@ -139,6 +142,9 @@ ${jsonBlock("Validated Suraksha result", checkedInput.suraksha)}
       provider: result.provider,
       model: result.model,
       status: "completed" as const,
+      latencyMs: result.latencyMs,
+      retryCount: result.retryCount,
+      ...(result.tokenUsage ? { tokenUsage: result.tokenUsage } : {}),
     },
   };
 }
