@@ -1,0 +1,420 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Assessment Results — CuraLink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#5267F2',
+        'lime-green': '#C8F169',
+        'on-lime-green': '#171717',
+        'soft-coral': '#FF8C78',
+        'on-soft-coral': '#171717',
+        'lavender': '#C8B6F6',
+        'on-lavender': '#171717',
+        'light-cyan': '#A9E4E8',
+        'on-light-cyan': '#171717',
+        'success': '#267D52',
+        'on-success': '#FFFFFF',
+        'success-container': '#C0FFD5',
+        'on-success-container': '#002111',
+        'warning': '#E5A52B',
+        'on-warning': '#171717',
+        'warning-container': '#FFDEAD',
+        'on-warning-container': '#281900',
+        'error': '#D94343',
+        'on-error': '#0C0C0C',
+        'error-container': '#FFDAD7',
+        'on-error-container': '#410004',
+        'light-primary': '#5267F2',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DFE0FF',
+        'light-on-primary-container': '#000D5F',
+        'light-secondary': '#C8F169',
+        'light-on-secondary': '#171717',
+        'light-secondary-container': '#D8FF7E',
+        'light-on-secondary-container': '#151F00',
+        'light-tertiary': '#FF8C78',
+        'light-on-tertiary': '#171717',
+        'light-tertiary-container': '#FFDAD4',
+        'light-on-tertiary-container': '#400200',
+        'light-surface': '#F8F7F2',
+        'light-surface-card': '#FFFFFF',
+        'light-surface-container': '#F3F0EF',
+        'light-surface-container-high': '#E5E2E1',
+        'light-on-surface': '#171717',
+        'light-on-surface-muted': '#666666',
+        'light-outline': '#171717',
+        'light-outline-subtle': '#C8C6C5',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'data': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '26px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'data-lg': ['32px', { lineHeight: '38px', fontWeight: '700' }],
+        'data-md': ['20px', { lineHeight: '26px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+        'progress-step': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-step': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-step': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Shared Patient Sidebar -->
+    <aside class="hidden lg:flex w-72 shrink-0 bg-light-surface-card border-r-2 border-light-outline flex-col justify-between p-5 min-h-[1024px] sticky top-0" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-6">
+        <a href="../patient-dashboard/PatientDashboard.html" class="flex items-center gap-3 px-2 py-1">
+          <span class="w-10 h-10 bg-lime-green text-on-lime-green border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717] flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">medical_services</span>
+          </span>
+          <span class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">CuraLink</span>
+        </a>
+
+        <nav aria-label="Patient navigation" class="flex flex-col gap-1.5">
+          <a href="../patient-dashboard/PatientDashboard.html" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+          </a>
+          <a href="../symptom-assessment/SymptomAssessment.html" aria-current="page" class="flex items-center gap-3 px-3.5 py-2.5 bg-light-primary text-light-on-primary border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717]">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">clinical_notes</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Symptom Assessment</span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Diagnosis History</span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">medication</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Medicine Analyzer</span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_search</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Find Doctors</span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Appointments</span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_shared</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Medical Records</span>
+          </a>
+          <a href="#" class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble</span>
+              <span class="text-label-lg" data-design-text-token="label-lg">Messages</span>
+            </span>
+            <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 bg-soft-coral text-on-soft-coral border-2 border-light-outline rounded-sm">
+              <span class="text-label-md" data-design-text-token="label-md">2</span>
+            </span>
+          </a>
+          <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">help</span>
+            <span class="text-label-lg" data-design-text-token="label-lg">Support</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-1.5 border-t-2 border-light-outline-subtle pt-4">
+        <a href="#" class="flex items-center gap-3 px-3.5 py-2 text-light-on-surface rounded hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
+          <span class="text-label-lg" data-design-text-token="label-lg">Profile</span>
+        </a>
+        <a href="#" class="flex items-center gap-3 px-3.5 py-2 text-light-on-surface rounded hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+          <span class="text-label-lg" data-design-text-token="label-lg">Settings</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Shared Top Navigation -->
+      <header class="sticky top-0 z-20 bg-light-surface border-b-2 border-light-outline px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).showModal()" aria-label="Open navigation menu" class="lg:hidden inline-flex items-center justify-center w-10 h-10 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717]">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Assessment Results</h1>
+        </div>
+        <div class="flex items-center gap-4">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications (2 unread)" class="relative inline-flex items-center justify-center w-11 h-11 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717] hover:bg-light-surface-container transition-all duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span class="absolute -top-1.5 -right-1.5 w-5 h-5 bg-soft-coral text-on-soft-coral border-2 border-light-outline rounded-sm flex items-center justify-center text-label-md" data-design-text-token="label-md">2</span>
+          </button>
+
+          <div class="flex items-center gap-3 px-3 py-1.5 bg-light-surface-card border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717]">
+            <div class="w-8 h-8 rounded-sm bg-lavender text-on-lavender border-2 border-light-outline flex items-center justify-center font-headline text-label-lg">AS</div>
+            <div class="hidden sm:block leading-tight">
+              <p class="text-label-lg text-light-on-surface" data-design-text-token="label-lg">Aarav Sharma</p>
+              <p class="text-label-md text-light-on-surface-muted" data-design-text-token="label-md">Patient • EN</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto flex flex-col gap-6">
+        <!-- Visible AI Medical Disclaimer -->
+        <div role="alert" data-component-id="alert-info" data-component-type="alert" data-component-variant="info" class="flex items-start gap-3 p-4 bg-light-primary-container text-light-on-primary-container border-2 border-light-outline rounded-md shadow-[4px_4px_0px_#171717]">
+          <span class="material-symbols-outlined text-[22px] mt-0.5" aria-hidden="true">info</span>
+          <p class="text-body-md" data-design-text-token="body-md">
+            <strong>AI-Generated Informational Guidance:</strong> These findings are not a confirmed medical diagnosis. Share this summary with a licensed clinician for evaluation.
+          </p>
+        </div>
+
+        <!-- Assessment Summary + Risk Indicator Hero -->
+        <section class="bg-light-surface-card border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex flex-col gap-2 max-w-2xl">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-warning-container text-on-warning-container border-2 border-light-outline rounded-sm text-label-lg" data-design-text-token="label-lg">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">warning</span>
+                  Moderate Risk • See Clinician in 48h
+                </span>
+                <span class="text-label-md text-light-on-surface-muted tabular-nums" data-design-text-token="label-md">Nov 28, 2026 • English</span>
+              </div>
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Assessment Summary</h2>
+              <p class="text-body-lg text-light-on-surface-muted text-pretty" data-design-text-token="body-lg">
+                Your 3-day history of persistent dry cough, mild evening fever (100.2°F), and exertional fatigue points to a likely respiratory infection that warrants a clinical exam to rule out lower-airway involvement.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" class="inline-flex items-center gap-2 px-5 py-3 bg-lime-green text-on-lime-green border-2 border-light-outline rounded shadow-[4px_4px_0px_#171717] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_#171717] transition-all duration-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_add</span>
+                <span class="text-label-lg" data-design-text-token="label-lg">Save Report</span>
+              </button>
+              <a href="#" class="inline-flex items-center gap-2 px-5 py-3 bg-light-primary text-light-on-primary border-2 border-light-outline rounded shadow-[4px_4px_0px_#171717] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_#171717] transition-all duration-state-change">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">stethoscope</span>
+                <span class="text-label-lg" data-design-text-token="label-lg">Consult Doctor</span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Emergency Warning Banner -->
+        <section role="alert" data-component-id="alert-error" data-component-type="alert" data-component-variant="error" class="p-5 bg-error-container text-on-error-container border-2 border-light-outline rounded-md shadow-[5px_5px_0px_#171717] flex items-start gap-4">
+          <span class="w-10 h-10 shrink-0 bg-error text-on-error border-2 border-light-outline rounded flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">emergency</span>
+          </span>
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-headline-sm" data-design-text-token="headline-sm">When to Seek Immediate Emergency Care</h2>
+            <p class="text-body-md" data-design-text-token="body-md">
+              Go to urgent care or call emergency services immediately if you develop shortness of breath at rest, chest pain, bluish lips, confusion, or a fever above 103°F (39.4°C).
+            </p>
+          </div>
+        </section>
+
+        <!-- Main Structured Sections Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Possible Conditions & Symptom Explanations -->
+          <div class="lg:col-span-7 flex flex-col gap-6">
+            <section class="bg-light-surface-card border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-4">
+              <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Possible Conditions to Discuss</h2>
+              <div class="flex flex-col gap-3">
+                <article class="p-4 bg-light-surface border-2 border-light-outline rounded flex flex-col gap-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-title-md text-light-on-surface" data-design-text-token="title-md">Upper Respiratory Viral Infection</h3>
+                    <span class="px-2.5 py-0.5 bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded-sm text-label-md" data-design-text-token="label-md">Common Match</span>
+                  </div>
+                  <p class="text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Frequently causes dry cough, low-grade evening fever, and fatigue over 3–7 days.</p>
+                </article>
+
+                <article class="p-4 bg-light-surface border-2 border-light-outline rounded flex flex-col gap-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-title-md text-light-on-surface" data-design-text-token="title-md">Acute Bronchitis</h3>
+                    <span class="px-2.5 py-0.5 bg-lavender text-on-lavender border-2 border-light-outline rounded-sm text-label-md" data-design-text-token="label-md">Discuss with Doctor</span>
+                  </div>
+                  <p class="text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Inflammation of the bronchial tubes can cause a persistent dry cough and mild fatigue.</p>
+                </article>
+
+                <article class="p-4 bg-light-surface border-2 border-light-outline rounded flex flex-col gap-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-title-md text-light-on-surface" data-design-text-token="title-md">Early Lower Respiratory Infection</h3>
+                    <span class="px-2.5 py-0.5 bg-warning-container text-on-warning-container border-2 border-light-outline rounded-sm text-label-md" data-design-text-token="label-md">Rule Out via Exam</span>
+                  </div>
+                  <p class="text-body-md text-light-on-surface-muted" data-design-text-token="body-md">Fatigue on exertion alongside fever warrants a lung auscultation by a clinician.</p>
+                </article>
+              </div>
+            </section>
+
+            <section class="bg-light-surface-card border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Explanation of Relevant Symptoms</h2>
+              <p class="text-body-md text-light-on-surface-muted text-pretty" data-design-text-token="body-md">
+                <strong>Dry cough (3 days):</strong> Airway irritation without phlegm is typical in early viral syndromes.
+              </p>
+              <p class="text-body-md text-light-on-surface-muted text-pretty" data-design-text-token="body-md">
+                <strong>Evening fever (100.2°F) &amp; exertional fatigue:</strong> Mild temperature elevation combined with tiredness on stairs suggests systemic immune response and merits lung checks if it persists past day 4.
+              </p>
+            </section>
+          </div>
+
+          <!-- Next Steps, Risk Indicators & References -->
+          <div class="lg:col-span-5 flex flex-col gap-6">
+            <section class="bg-lime-green text-on-lime-green border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-4">
+              <h2 class="font-headline text-headline-sm" data-design-text-token="headline-sm">Recommended Next Steps</h2>
+              <ul class="flex flex-col gap-3">
+                <li class="flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[20px] mt-0.5" aria-hidden="true">task_alt</span>
+                  <span class="text-body-md" data-design-text-token="body-md">Book an Internal Medicine consultation within 24–48 hours for a chest exam.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[20px] mt-0.5" aria-hidden="true">task_alt</span>
+                  <span class="text-body-md" data-design-text-token="body-md">Monitor temperature twice daily and track any new shortness of breath.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="material-symbols-outlined text-[20px] mt-0.5" aria-hidden="true">task_alt</span>
+                  <span class="text-body-md" data-design-text-token="body-md">Rest, stay hydrated, and avoid strenuous stair climbing until fever resolves.</span>
+                </li>
+              </ul>
+            </section>
+
+            <section class="bg-light-surface-card border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-4">
+              <h2 class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Medical References</h2>
+              <div class="flex flex-col gap-3">
+                <article class="p-3.5 bg-light-surface border-2 border-light-outline rounded">
+                  <p class="text-label-md text-light-on-primary-container uppercase" data-design-text-token="label-md">Clinical Guideline • NICE NG120</p>
+                  <p class="text-title-md text-light-on-surface mt-0.5" data-design-text-token="title-md">Acute Cough: Clinical Triage</p>
+                  <p class="text-body-md text-light-on-surface-muted mt-1" data-design-text-token="body-md">Outlines red-flag assessment for cough with fever and exertional fatigue.</p>
+                </article>
+                <article class="p-3.5 bg-light-surface border-2 border-light-outline rounded">
+                  <p class="text-label-md text-light-on-primary-container uppercase" data-design-text-token="label-md">Reference • WHO Primary Care</p>
+                  <p class="text-title-md text-light-on-surface mt-0.5" data-design-text-token="title-md">Adult Respiratory Evaluation</p>
+                  <p class="text-body-md text-light-on-surface-muted mt-1" data-design-text-token="body-md">Guidance on distinguishing viral illness from lower-airway infection.</p>
+                </article>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+
+      <!-- Mobile/Tablet Bottom Navigation -->
+      <nav aria-label="Mobile navigation" class="lg:hidden mt-auto bg-light-surface-card border-t-2 border-light-outline px-2 py-2 grid grid-cols-5 gap-1">
+        <a href="../patient-dashboard/PatientDashboard.html" class="flex flex-col items-center gap-0.5 py-1.5 text-light-on-surface rounded">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+          <span class="text-label-md" data-design-text-token="label-md">Home</span>
+        </a>
+        <a href="../symptom-assessment/SymptomAssessment.html" aria-current="page" class="flex flex-col items-center gap-0.5 py-1.5 bg-light-primary text-light-on-primary border-2 border-light-outline rounded">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">clinical_notes</span>
+          <span class="text-label-md" data-design-text-token="label-md">Assess</span>
+        </a>
+        <a href="#" class="flex flex-col items-center gap-0.5 py-1.5 text-light-on-surface rounded">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_search</span>
+          <span class="text-label-md" data-design-text-token="label-md">Doctors</span>
+        </a>
+        <a href="#" class="flex flex-col items-center gap-0.5 py-1.5 text-light-on-surface rounded">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_shared</span>
+          <span class="text-label-md" data-design-text-token="label-md">Records</span>
+        </a>
+        <a href="#" class="flex flex-col items-center gap-0.5 py-1.5 text-light-on-surface rounded">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble</span>
+          <span class="text-label-md" data-design-text-token="label-md">Chat</span>
+        </a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Mobile Navigation Drawer -->
+  <dialog id="mobile-nav-drawer" data-component-id="modal-drawer" data-component-type="modal" data-component-variant="drawer" aria-labelledby="mobile-drawer-title" class="m-0 h-full max-h-none w-72 bg-light-surface-card text-light-on-surface border-r-2 border-light-outline p-5 shadow-[5px_5px_0px_#171717]">
+    <div class="flex items-center justify-between border-b-2 border-light-outline pb-4 mb-4">
+      <h2 id="mobile-drawer-title" class="font-headline text-headline-sm" data-design-text-token="headline-sm">CuraLink</h2>
+      <button type="button" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).close()" aria-label="Close navigation menu" class="w-9 h-9 bg-light-surface-card border-2 border-light-outline rounded flex items-center justify-center">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+      </button>
+    </div>
+    <nav class="flex flex-col gap-1.5">
+      <a href="../patient-dashboard/PatientDashboard.html" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Dashboard</span>
+      </a>
+      <a href="../symptom-assessment/SymptomAssessment.html" aria-current="page" class="flex items-center gap-3 px-3.5 py-2.5 bg-light-primary text-light-on-primary border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717]">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">clinical_notes</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Symptom Assessment</span>
+      </a>
+      <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Diagnosis History</span>
+      </a>
+      <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">medication</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Medicine Analyzer</span>
+      </a>
+      <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_search</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Find Doctors</span>
+      </a>
+      <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Appointments</span>
+      </a>
+      <a href="#" class="flex items-center gap-3 px-3.5 py-2.5 text-light-on-surface rounded hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_shared</span>
+        <span class="text-label-lg" data-design-text-token="label-lg">Medical Records</span>
+      </a>
+    </nav>
+  </dialog>
+
+
+</body></html>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { requestJson } from "@/lib/client-request-cache";
 import { MessagingPanel } from "@/components/messaging/messaging-panel";
 import { useCurrentUser } from "@/app/providers";
 import { updateAiProcessingConsent, getErrorMessage } from "@/lib/api";
@@ -14,8 +15,8 @@ type Doctor = { id: string; displayName: string; qualification?: string; special
 type AppointmentItem = { id: string; patientId: string; clinicianId: string; otherPartyName: string; type: "online" | "offline"; startAt: string; endAt: string; timezone: string; reason: string; status: string; rejectionReason?: string; proposedStartAt?: string; proposedEndAt?: string; meetUrl?: string; clinicAddress?: string };
 type Notice = { id: string; kind: string; title: string; detail: string; href: string; read: boolean; createdAt: string };
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers }, cache: "no-store" });
-  const body = await res.json() as { success?: boolean; data?: T; message?: string };
+  const res = await requestJson<{ success?: boolean; data?: T; message?: string }>(path, { ...init, headers: { "content-type": "application/json", ...init?.headers }, cache: "no-store" });
+  const body = res.body;
   if (!res.ok || !body.success) throw new Error(body.message ?? "The request could not be completed.");
   return body.data as T;
 }
@@ -79,12 +80,14 @@ export function PatientMedicalRecords() {
 
 export function PatientMessages() { return <MessagingPanel heading="Messages with clinicians" />; }
 
-export function PatientNotifications() {
-  const [items, setItems] = useState<Notice[]>([]); const [count, setCount] = useState(0); const [error, setError] = useState(""); const [loading, setLoading] = useState(true);
+export function PatientNotifications({ variant = "patient" }: { variant?: "patient" | "clinician" }) {
+  const [items, setItems] = useState<Notice[]>([]); const [count, setCount] = useState(0); const [error, setError] = useState(""); const [loading, setLoading] = useState(true); const [view, setView] = useState<"all" | "unread">("all");
   const refresh = useCallback(async () => { try { const data = await api<{ items: Notice[]; unreadCount: number }>("/api/v1/notifications"); setItems(data.items); setCount(data.unreadCount); setError(""); } catch (e) { setError(e instanceof Error ? e.message : "Could not load notifications."); } finally { setLoading(false); } }, []);
-  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 60_000); return () => window.clearInterval(timer); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
   async function mark(id?: string) { try { await api("/api/v1/notifications", { method: "PATCH", body: JSON.stringify(id ? { id } : { all: true }) }); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Could not update notifications."); } }
-  return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><h2>Notifications</h2><p className="stitch-body">{count} unread</p></div><button className="stitch-button stitch-button-outline" onClick={() => void mark()} type="button">Mark all read</button></section>{error ? <p role="alert">{error}</p> : null}{loading ? <p role="status">Loading notifications…</p> : items.length ? items.map((n) => <article className="stitch-card notification-item" key={n.id}><div><h3>{n.title}</h3><p>{n.detail}</p><time>{new Date(n.createdAt).toLocaleString()}</time></div>{!n.read ? <button onClick={() => void mark(n.id)} type="button">Mark read</button> : null}<Link href={n.href}>Open</Link></article>) : <section className="stitch-card"><h3>You’re all caught up</h3></section>}</div>;
+  const visible = items.filter((item) => view === "all" || !item.read);
+  if (variant === "patient") return <div className="stitch-page-stack"><section className="stitch-page-intro"><div><h2>Notifications</h2><p className="stitch-body">{count} unread</p></div><button className="stitch-button stitch-button-outline" onClick={() => void mark()} type="button">Mark all read</button></section>{error ? <p role="alert">{error}</p> : null}{loading ? <p role="status">Loading notifications…</p> : items.length ? items.map((n) => <article className="stitch-card notification-item" key={n.id}><div><h3>{n.title}</h3><p>{n.detail}</p><time>{new Date(n.createdAt).toLocaleString()}</time></div>{!n.read ? <button onClick={() => void mark(n.id)} type="button">Mark read</button> : null}<Link href={n.href}>Open</Link></article>) : <section className="stitch-card"><h3>You’re all caught up</h3></section>}</div>;
+  return <div className="stitch-page-stack clinician-notifications"><section className="stitch-page-intro"><div><p className="stitch-kicker">CLINIC ACTIVITY</p><h2>Notifications</h2><p className="stitch-body">{count} unread</p></div><button className="stitch-button stitch-button-outline" onClick={() => void mark()} type="button" disabled={count === 0}>Mark all as read</button></section><div className="cl-review-tabs" role="tablist" aria-label="Filter notifications"><button type="button" role="tab" aria-selected={view === "all"} className={view === "all" ? "is-active" : ""} onClick={() => setView("all")}>All ({items.length})</button><button type="button" role="tab" aria-selected={view === "unread"} className={view === "unread" ? "is-active" : ""} onClick={() => setView("unread")}>Unread ({count})</button></div>{error ? <p role="alert">{error}</p> : null}{loading ? <p role="status">Loading notifications…</p> : visible.length ? visible.map((n) => <article className={`stitch-card notification-item${n.read ? " is-read" : " is-unread"}`} key={n.id}><span className="cl-notification-icon" aria-hidden="true">{n.read ? "◷" : "✦"}</span><div><h3>{n.title}</h3><p>{n.detail}</p><time>{new Date(n.createdAt).toLocaleString()}</time><span className="cl-notification-read-state">{n.read ? "Read" : "Unread"}</span></div>{!n.read ? <button onClick={() => void mark(n.id)} type="button">Mark read</button> : null}<Link href={n.href}>{n.href.includes("assessment") ? "Review" : n.href.includes("message") ? "Reply" : "View"}</Link></article>) : <section className="stitch-card"><h3>{view === "unread" ? "No unread notifications" : "You’re all caught up"}</h3><p>{view === "unread" ? "New updates will appear in this list." : "New appointments, messages, and updates will appear here."}</p></section>}</div>;
 }
 
 export function PatientSupport() {

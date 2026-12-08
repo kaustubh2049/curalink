@@ -242,167 +242,47 @@ function SignInScreen({
   onSignIn: () => void;
 }) {
   return (
-    <div className="public-page">
+    <div className="public-page reference-landing">
       <header className="landing-topbar">
         <Link className="brand" href="/" aria-label="CuraLink home">
-          <span className="brand-mark" aria-hidden="true">+</span>
-          <span>CuraLink</span>
+          <span className="brand-mark" aria-hidden="true">✚</span><span>CuraLink</span>
         </Link>
-        <nav className="landing-nav" aria-label="Main navigation">
-          <a href="#features">Features</a>
-          <a href="#roles">For patients</a>
-          <a href="#roles">For clinicians</a>
+        <nav className="landing-nav" aria-label="Primary site navigation">
+          <a href="#home">Home</a><a href="#patients">Patients</a><a href="#clinicians">Clinicians</a><a href="#technology">Technology</a><a href="#privacy">About</a>
         </nav>
         <div className="landing-actions">
-          <button
-            className="button button-secondary"
-            type="button"
-            onClick={onSignIn}
-            disabled={pending}
-          >
-            Sign in
-          </button>
-          <button
-            className="button button-primary"
-            type="button"
-            onClick={onSignIn}
-            disabled={pending}
-          >
-            Get started
-          </button>
+          <button className="button button-secondary" type="button" onClick={onSignIn} disabled={pending}>Sign In</button>
+          <button className="button button-primary" type="button" onClick={onSignIn} disabled={pending}>Get Started</button>
         </div>
       </header>
-
-      <main className="landing-content">
-        <section className="hero-grid" aria-labelledby="landing-title">
-          <div className="hero-card">
-            <span className="design-label">A more connected care experience</span>
-            <h1 id="landing-title">Your health story, all in one place.</h1>
-            <p>
-              Keep your health profile and care-practice information together
-              in one straightforward, secure place.
-            </p>
+      <main className="reference-landing-main">
+        <section className="reference-hero" id="home" aria-labelledby="landing-title">
+          <div className="reference-hero-copy">
+            <span className="reference-kicker kicker-lavender"><span aria-hidden="true">✦</span> AI-Powered Healthcare Platform</span>
+            <h1 id="landing-title">Healthcare,<br /><span className="title-highlight title-blue">Connected.</span><br />Care, <span className="title-highlight title-cyan">Simplified.</span></h1>
+            <p>Understand your health better with intelligent medical assistance. Connect your symptoms, health information, and care team in one place.</p>
             {error ? <Alert>{error}</Alert> : null}
-            <div className="hero-actions">
-              <button
-                className="button button-primary"
-                type="button"
-                onClick={onSignIn}
-                disabled={pending}
-              >
-                {pending ? "Connecting to Google…" : "Continue with Google"}
-                <span aria-hidden="true">→</span>
-              </button>
-              <a className="text-button" href="#roles">Explore CuraLink</a>
+            <div className="reference-hero-actions">
+              <button className="button button-primary" type="button" onClick={onSignIn} disabled={pending}>{pending ? "Connecting to Google…" : "Explore as Patient"}<span aria-hidden="true">→</span></button>
+              <button className="button button-secondary" type="button" onClick={onSignIn} disabled={pending}><span aria-hidden="true">⚕</span> For Clinicians</button>
             </div>
-            <p className="small-muted">
-              Secure Google sign-in. No separate CuraLink password.
-            </p>
           </div>
-
-          <aside className="hero-feature" aria-label="CuraLink highlights">
-            <div className="feature-highlight">
-              <span className="design-label">Made for your care journey</span>
-              <h2>One thoughtful space for patients and clinicians.</h2>
-              <p>
-                Keep profile details, health context, and professional
-                information organized in one place.
-              </p>
-            </div>
-            <div className="highlight-grid">
-              <div className="highlight-tile">
-                <span className="highlight-symbol" aria-hidden="true">+</span>
-                <strong>Personal health context</strong>
-                <span>Details you choose to add</span>
-              </div>
-              <div className="highlight-tile highlight-tile-cyan">
-                <span className="highlight-symbol" aria-hidden="true">✓</span>
-                <strong>Clinician profiles</strong>
-                <span>Professional details and availability</span>
-              </div>
-            </div>
+          <aside className="reference-preview" aria-label="Example CuraLink assessment workflow">
+            <div className="reference-preview-top"><span className="reference-language"><span aria-hidden="true">文</span> Multilingual support</span><span className="reference-preview-label">Example workflow</span></div>
+            <article className="reference-preview-assessment"><div className="reference-preview-meta"><span>AI HEALTH ASSESSMENT</span><span className="reference-risk">Example</span></div><h2>Describe symptoms in your own words</h2><p>Assessment flow organizes symptoms, relevant context, and next-step guidance for review.</p><div className="reference-progress"><span /><span /><span /><span /><span /></div><small>Five-stage assessment pipeline</small></article>
+            <div className="reference-preview-pair"><article className="reference-preview-tile tile-cyan"><span aria-hidden="true">⌕</span><strong>Symptom analysis</strong><small>Structured and multilingual</small></article><article className="reference-preview-tile tile-lavender"><span aria-hidden="true">▤</span><strong>Care context</strong><small>Shared with your permission</small></article></div>
           </aside>
         </section>
-
-        <section className="landing-section" id="roles" aria-labelledby="roles-title">
-          <div className="landing-section-heading">
-            <div>
-              <p className="eyebrow">Designed for both sides of care</p>
-              <h2 id="roles-title">A profile that fits your role.</h2>
-            </div>
-          </div>
-          <div className="landing-role-grid">
-            <article className="landing-role-card patient-card">
-              <span className="design-label">For patients</span>
-              <h3>Your health profile, organized.</h3>
-              <p>
-                Keep your locale, region, and optional medical context together
-                and update them whenever you need.
-              </p>
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={onSignIn}
-                disabled={pending}
-              >
-                Get started <span aria-hidden="true">→</span>
-              </button>
-            </article>
-            <article className="landing-role-card clinician-card">
-              <span className="design-label">For clinicians</span>
-              <h3>Your professional details, in one workspace.</h3>
-              <p>
-                Set up your specialty, credentials, biography, and weekly
-                availability in a dedicated clinician profile.
-              </p>
-              <button
-                className="button button-primary"
-                type="button"
-                onClick={onSignIn}
-                disabled={pending}
-              >
-                Get started <span aria-hidden="true">→</span>
-              </button>
-            </article>
-          </div>
-        </section>
-
-        <section className="landing-section" id="features" aria-labelledby="features-title">
-          <p className="eyebrow">Simple by design</p>
-          <h2 id="features-title">A clear foundation for care.</h2>
-          <div className="capability-grid">
-            <article className="capability-card">
-              <span className="capability-mark" aria-hidden="true">01</span>
-              <h3>One secure sign-in</h3>
-              <p>Use your Google account to access your CuraLink profile.</p>
-            </article>
-            <article className="capability-card">
-              <span className="capability-mark capability-coral" aria-hidden="true">02</span>
-              <h3>Health context, your choice</h3>
-              <p>Add or update optional health details in your patient profile.</p>
-            </article>
-            <article className="capability-card">
-              <span className="capability-mark capability-lavender" aria-hidden="true">03</span>
-              <h3>Clinician profile setup</h3>
-              <p>Manage professional details and weekly availability.</p>
-            </article>
-            <article className="capability-card">
-              <span className="capability-mark capability-cyan" aria-hidden="true">04</span>
-              <h3>Profile updates</h3>
-              <p>Keep personal and professional profile details current.</p>
-            </article>
-          </div>
-        </section>
-
-        <aside className="medical-disclaimer">
-          <strong>Health information:</strong> CuraLink profile tools do not
-          replace professional medical advice, diagnosis, or emergency care.
-        </aside>
+        <section className="reference-capabilities" id="technology"><div className="reference-section-heading"><p>PLATFORM CAPABILITIES</p><h2>Healthcare, Reimagined.</h2></div><div className="reference-capability-grid">
+          <article className="reference-capability capability-blue"><span>✦</span><h3>AI Health Insights</h3><p>AI-assisted symptom assessment and understandable health information.</p></article>
+          <article className="reference-capability capability-lime" id="patients"><span>文</span><h3>Multilingual Support</h3><p>Describe symptoms in supported languages and keep clinical meaning in context.</p></article>
+          <article className="reference-capability capability-lavender"><span>▤</span><h3>Medical Intelligence</h3><p>Explore plain-language medicine information and analyze medical reports.</p></article>
+          <article className="reference-capability capability-coral" id="clinicians"><span>⚕</span><h3>Clinician Assistance</h3><p>Coordinate appointments and review reports patients choose to share.</p></article>
+        </div></section>
+        <section className="reference-privacy" id="privacy"><div><p className="reference-section-label">YOUR CARE, YOUR CHOICE</p><h2>Connected care with clear control.</h2><p>Sign in with Google to access your CuraLink workspace. Patients control when reports and medical records are shared with a clinician.</p></div><button className="button button-primary" type="button" onClick={onSignIn} disabled={pending}>{pending ? "Connecting…" : "Get started"}<span aria-hidden="true">→</span></button></section>
+        <p className="reference-disclaimer"><strong>Health information:</strong> CuraLink provides informational tools and does not replace professional medical advice, diagnosis, or emergency care.</p>
       </main>
-      <footer className="landing-footer">
-        <span>CuraLink</span>
-        <span>Your health information, in your hands.</span>
-      </footer>
+      <footer className="reference-footer"><span>CuraLink</span><span>Your health information, in your hands.</span></footer>
     </div>
   );
 }

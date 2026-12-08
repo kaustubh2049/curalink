@@ -1,4 +1,5 @@
 import { AI_PROCESSING_CONSENT_VERSION } from "@/lib/ai-consent";
+import { requestJson } from "@/lib/client-request-cache";
 
 export type UserRole =
   | "unassigned"
@@ -443,7 +444,7 @@ async function requestData(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(path, {
+  const response = await requestJson<unknown>(path, {
     ...init,
     headers,
     credentials: "same-origin",
@@ -454,7 +455,7 @@ async function requestData(
 
   let payload: ApiErrorBody;
   try {
-    const body: unknown = await response.json();
+    const body: unknown = response.body;
     if (!isRecord(body)) {
       throw new Error("The server returned an invalid response.");
     }

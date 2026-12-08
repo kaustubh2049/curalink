@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
+import { requestJson } from "@/lib/client-request-cache";
 
 interface Notice {
   id: string;
@@ -30,8 +31,8 @@ export function NotificationBell({ href }: { href: string }) {
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/v1/notifications", { cache: "no-store" });
-      const payload = await response.json() as { success?: boolean; data?: NotificationData };
+      const response = await requestJson<{ success?: boolean; data?: NotificationData }>("/api/v1/notifications", { cache: "no-store" });
+      const payload = response.body;
       if (!response.ok || !payload.success || !payload.data) return;
       const nextCount = payload.data.unreadCount;
       if (previousCount.current !== null && nextCount > previousCount.current) {
@@ -48,7 +49,7 @@ export function NotificationBell({ href }: { href: string }) {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 30_000);
+    const timer = window.setInterval(() => void refresh(), 60_000);
     return () => window.clearInterval(timer);
   }, [refresh]);
 

@@ -1,0 +1,586 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CuraLink — Healthcare, Connected. Care, Simplified.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-blue': '#5267F2',
+        'lime-green': '#C8F169',
+        'on-lime-green': '#171717',
+        'soft-coral': '#FF8C78',
+        'on-soft-coral': '#171717',
+        'lavender': '#C8B6F6',
+        'on-lavender': '#171717',
+        'light-cyan': '#A9E4E8',
+        'on-light-cyan': '#171717',
+        'success': '#267D52',
+        'on-success': '#FFFFFF',
+        'success-container': '#C0FFD5',
+        'on-success-container': '#002111',
+        'warning': '#E5A52B',
+        'on-warning': '#171717',
+        'warning-container': '#FFDEAD',
+        'on-warning-container': '#281900',
+        'error': '#D94343',
+        'on-error': '#0C0C0C',
+        'error-container': '#FFDAD7',
+        'on-error-container': '#410004',
+        'light-primary': '#5267F2',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DFE0FF',
+        'light-on-primary-container': '#000D5F',
+        'light-secondary': '#C8F169',
+        'light-on-secondary': '#171717',
+        'light-secondary-container': '#D8FF7E',
+        'light-on-secondary-container': '#151F00',
+        'light-tertiary': '#FF8C78',
+        'light-on-tertiary': '#171717',
+        'light-tertiary-container': '#FFDAD4',
+        'light-on-tertiary-container': '#400200',
+        'light-surface': '#F8F7F2',
+        'light-surface-card': '#FFFFFF',
+        'light-surface-container': '#F3F0EF',
+        'light-surface-container-high': '#E5E2E1',
+        'light-on-surface': '#171717',
+        'light-on-surface-muted': '#666666',
+        'light-outline': '#171717',
+        'light-outline-subtle': '#C8C6C5',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'data': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '26px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'data-lg': ['32px', { lineHeight: '38px', fontWeight: '700' }],
+        'data-md': ['20px', { lineHeight: '26px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+        'progress-step': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-step': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-step': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- 1. Sticky Neo-Brutalist Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b-2 border-light-outline">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-3.5 flex items-center justify-between gap-4">
+        <a href="#home" class="flex items-center gap-3 shrink-0">
+          <!-- Custom Medical Cross + Connected Nodes Logo -->
+          <span class="w-11 h-11 bg-lime-green text-on-lime-green border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717] flex items-center justify-center">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M9 4H15V9H20V15H15V20H9V15H4V9H9V4Z" fill="#5267F2" stroke="#171717" stroke-width="2"></path>
+              <circle cx="4" cy="4" r="2" fill="#C8B6F6" stroke="#171717" stroke-width="1.5"></circle>
+              <circle cx="20" cy="4" r="2" fill="#A9E4E8" stroke="#171717" stroke-width="1.5"></circle>
+              <circle cx="20" cy="20" r="2" fill="#FF8C78" stroke="#171717" stroke-width="1.5"></circle>
+            </svg>
+          </span>
+          <span class="font-headline text-headline-md text-light-on-surface tracking-tight" data-design-text-token="headline-md">CuraLink</span>
+        </a>
+
+        <nav aria-label="Primary site navigation" class="hidden lg:flex items-center gap-7">
+          <a href="#home" class="text-label-lg text-light-on-surface hover:underline underline-offset-4">Home</a>
+          <a href="#patients" class="text-label-lg text-light-on-surface hover:underline underline-offset-4">Patients</a>
+          <a href="#clinicians" class="text-label-lg text-light-on-surface hover:underline underline-offset-4">Clinicians</a>
+          <a href="#technology" class="text-label-lg text-light-on-surface hover:underline underline-offset-4">Technology</a>
+          <a href="#privacy" class="text-label-lg text-light-on-surface hover:underline underline-offset-4">About</a>
+        </nav>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <a href="../auth-login/PatientLogin.html" class="px-3.5 sm:px-4 py-2 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded shadow-[3px_3px_0px_#171717] hover:bg-light-surface-container transition-all duration-state-change whitespace-nowrap">
+            <span class="text-label-lg whitespace-nowrap">Sign In</span>
+          </a>
+          <a href="../auth-register/PatientRegister.html" class="px-3.5 sm:px-5 py-2 bg-lime-green text-on-lime-green border-2 border-light-outline rounded shadow-[4px_4px_0px_#171717] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#171717] transition-all duration-state-change whitespace-nowrap">
+            <span class="text-label-lg whitespace-nowrap">Get Started</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- 2. Hero Section (Asymmetrical Two-Column Layout + Overlapping UI Cards) -->
+      <section id="home" class="border-b-2 border-light-outline bg-light-surface">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <!-- Left Editorial Column -->
+          <div class="lg:col-span-6 flex flex-col gap-6">
+            <span class="self-start inline-flex items-center gap-2 px-3.5 py-1.5 bg-lavender text-on-lavender border-2 border-light-outline rounded-sm shadow-[3px_3px_0px_#171717] text-label-md uppercase tracking-wider">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">bolt</span>
+              AI-Powered Healthcare Platform
+            </span>
+
+            <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface uppercase tracking-tight text-balance">
+              Healthcare, <span class="inline-block px-2 bg-light-primary text-light-on-primary border-2 border-light-outline rounded-sm">Connected.</span>
+              Care, <span class="inline-block px-2 bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded-sm">Simplified.</span>
+            </h1>
+
+            <p class="text-body-lg text-light-on-surface-muted max-w-prose text-pretty">
+              Understand your health better with intelligent medical assistance. Connect your symptoms, medical information, and healthcare professionals through one connected platform.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-4 pt-2">
+              <a href="../patient-dashboard/PatientDashboard.html" class="inline-flex items-center gap-2 px-6 py-3.5 bg-lime-green text-on-lime-green border-2 border-light-outline rounded shadow-[5px_5px_0px_#171717] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_#171717] transition-all duration-state-change whitespace-nowrap">
+                <span class="text-label-lg uppercase whitespace-nowrap">Explore as Patient</span>
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+              </a>
+              <a href="../clinician-dashboard/ClinicianDashboard.html" class="inline-flex items-center gap-2 px-6 py-3.5 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded shadow-[5px_5px_0px_#171717] hover:bg-light-surface-container transition-all duration-state-change whitespace-nowrap">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">stethoscope</span>
+                <span class="text-label-lg uppercase whitespace-nowrap">For Clinicians</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Right Overlapping UI Cards Composition -->
+          <div class="lg:col-span-6 relative">
+            <div class="bg-light-primary border-2 border-light-outline rounded-md p-5 sm:p-6 shadow-[6px_6px_0px_#171717] flex flex-col gap-4">
+              <!-- Top Row: Multilingual Badge + Medical Icon -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-lime-green text-on-lime-green border-2 border-light-outline rounded-sm text-label-md">
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">translate</span>
+                  11 Indian &amp; Global Languages
+                </span>
+                <span class="px-2.5 py-1 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded-sm text-label-md">Live AI Triage</span>
+              </div>
+
+              <!-- Card 1: AI Health Assessment Card -->
+              <article class="bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded p-4 shadow-[5px_5px_0px_#171717]">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-label-md text-light-on-surface-muted uppercase">AI Health Assessment</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-warning-container text-on-warning-container border-2 border-light-outline rounded-sm text-label-md">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+                    Moderate Risk
+                  </span>
+                </div>
+                <p class="font-headline text-title-lg mt-1.5">Dry cough &amp; evening fever (3 days)</p>
+                <p class="text-body-md text-light-on-surface-muted mt-1">Structured considerations, red-flag checks, and clinician handoff ready.</p>
+              </article>
+
+              <!-- Overlapping Bottom Pair: Symptom Analysis + Medical History -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <article class="bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded p-4 shadow-[4px_4px_0px_#171717] sm:-rotate-1">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">neurology</span>
+                    <span class="text-label-md uppercase">Symptom Analysis</span>
+                  </div>
+                  <p class="text-title-md mt-2">Upper Respiratory Viral</p>
+                  <p class="text-body-md mt-1">Follow-up recommended within 48 hrs.</p>
+                </article>
+
+                <article class="bg-lavender text-on-lavender border-2 border-light-outline rounded p-4 shadow-[4px_4px_0px_#171717] sm:rotate-1">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_shared</span>
+                    <span class="text-label-md uppercase">Medical History</span>
+                  </div>
+                  <p class="text-title-md mt-2">CBC Report • Nov 24</p>
+                  <p class="text-body-md mt-1">Authorized for Dr. Kulkarni</p>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Platform Features -->
+      <section class="border-b-2 border-light-outline bg-light-surface">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-16 flex flex-col gap-8">
+          <div>
+            <p class="text-label-md text-light-on-surface-muted uppercase tracking-wider">Platform Capabilities</p>
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg text-light-on-surface uppercase mt-1">Healthcare, Reimagined.</h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <article class="bg-light-primary text-light-on-primary border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col justify-between gap-5 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0px_#171717] transition-all duration-state-change">
+              <span class="w-12 h-12 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded flex items-center justify-center">
+                <span class="material-symbols-outlined text-[26px]" aria-hidden="true">neurology</span>
+              </span>
+              <div>
+                <h3 class="font-headline text-headline-sm uppercase">AI Health Insights</h3>
+                <p class="text-body-md mt-2">AI-assisted symptom assessments and understandable medical insights.</p>
+              </div>
+            </article>
+
+            <article class="bg-lime-green text-on-lime-green border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col justify-between gap-5 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0px_#171717] transition-all duration-state-change">
+              <span class="w-12 h-12 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded flex items-center justify-center">
+                <span class="material-symbols-outlined text-[26px]" aria-hidden="true">translate</span>
+              </span>
+              <div>
+                <h3 class="font-headline text-headline-sm uppercase">Multilingual Support</h3>
+                <p class="text-body-md mt-2">Express health concerns in supported Indian and global languages.</p>
+              </div>
+            </article>
+
+            <article class="bg-lavender text-on-lavender border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col justify-between gap-5 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0px_#171717] transition-all duration-state-change">
+              <span class="w-12 h-12 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded flex items-center justify-center">
+                <span class="material-symbols-outlined text-[26px]" aria-hidden="true">description</span>
+              </span>
+              <div>
+                <h3 class="font-headline text-headline-sm uppercase">Medical Intelligence</h3>
+                <p class="text-body-md mt-2">Understand medical reports and explore plain-language medicine info.</p>
+              </div>
+            </article>
+
+            <article class="bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col justify-between gap-5 hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0px_#171717] transition-all duration-state-change">
+              <span class="w-12 h-12 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded flex items-center justify-center">
+                <span class="material-symbols-outlined text-[26px]" aria-hidden="true">stethoscope</span>
+              </span>
+              <div>
+                <h3 class="font-headline text-headline-sm uppercase">Clinician Assistance</h3>
+                <p class="text-body-md mt-2">Help clinicians review patient context and access AI-assisted insights.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. How CuraLink Works (4-Step Timeline) -->
+      <section class="border-b-2 border-light-outline bg-light-surface-card">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-16 flex flex-col gap-8">
+          <div>
+            <p class="text-label-md text-light-on-surface-muted uppercase tracking-wider">Workflow</p>
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg text-light-on-surface uppercase mt-1">Four Steps. One Connected Experience.</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+            <article class="bg-lime-green text-on-lime-green border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <span class="font-display text-data-lg tabular-nums">01</span>
+              <h3 class="font-headline text-title-lg uppercase">Share Your Symptoms</h3>
+              <p class="text-body-md">Describe your health concerns in your preferred supported language.</p>
+            </article>
+
+            <article class="bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <span class="font-display text-data-lg tabular-nums">02</span>
+              <h3 class="font-headline text-title-lg uppercase">AI Assessment</h3>
+              <p class="text-body-md">AI analyzes submitted information and generates preliminary health insights.</p>
+            </article>
+
+            <article class="bg-lavender text-on-lavender border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <span class="font-display text-data-lg tabular-nums">03</span>
+              <h3 class="font-headline text-title-lg uppercase">Understand Health</h3>
+              <p class="text-body-md">Explore possible conditions, explanations, and relevant next steps.</p>
+            </article>
+
+            <article class="bg-soft-coral text-on-soft-coral border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <span class="font-display text-data-lg tabular-nums">04</span>
+              <h3 class="font-headline text-title-lg uppercase">Connect Clinicians</h3>
+              <p class="text-body-md">Share authorized medical information with verified healthcare professionals.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Patient Experience -->
+      <section id="patients" class="border-b-2 border-light-outline bg-light-surface">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <!-- Mockup Card -->
+          <div class="lg:col-span-7 bg-light-surface-card border-2 border-light-outline rounded-md p-5 sm:p-6 shadow-[6px_6px_0px_#171717] flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-light-outline">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 bg-lavender text-on-lavender border-2 border-light-outline rounded-sm flex items-center justify-center font-headline text-label-md">AS</span>
+                <span class="font-headline text-title-md">Patient Workspace • Aarav Sharma</span>
+              </div>
+              <span class="px-2.5 py-1 bg-lime-green text-on-lime-green border-2 border-light-outline rounded-sm text-label-md">O+ • EN</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 bg-light-surface border-2 border-light-outline rounded flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-label-md uppercase text-light-on-surface-muted">Assessment History</span>
+                  <span class="px-2 py-0.5 bg-warning-container text-on-warning-container border-2 border-light-outline rounded-sm text-label-md">Moderate</span>
+                </div>
+                <p class="text-title-md">Dry cough &amp; evening fever</p>
+                <p class="text-body-md text-light-on-surface-muted tabular-nums">Nov 28, 2026 • Report Ready</p>
+              </div>
+
+              <div class="p-4 bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded flex flex-col gap-2">
+                <span class="text-label-md uppercase">Medicine Analyzer</span>
+                <p class="text-title-md">Paracetamol 650 mg</p>
+                <p class="text-body-md">Uses, timing &amp; liver precautions verified</p>
+              </div>
+            </div>
+
+            <div class="p-4 bg-light-surface border-2 border-light-outline rounded flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="text-label-md text-light-on-surface-muted uppercase">Medical Records Timeline</p>
+                <p class="text-title-md">Complete Blood Count (CBC) • Shared with Dr. Kulkarni</p>
+              </div>
+              <span class="px-2.5 py-1 bg-success-container text-on-success-container border-2 border-light-outline rounded-sm text-label-md">Active</span>
+            </div>
+          </div>
+
+          <!-- Editorial Copy -->
+          <div class="lg:col-span-5 flex flex-col gap-5">
+            <span class="self-start px-3 py-1 bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded-sm text-label-md uppercase">Built for Patients</span>
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg text-light-on-surface uppercase text-balance">Your Health. Your Journey. One Place.</h2>
+            <p class="text-body-lg text-light-on-surface-muted text-pretty">
+              A connected healthcare experience that helps you understand your symptoms, organize medical information, and stay informed.
+            </p>
+            <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-label-lg text-light-on-surface">
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>AI Symptom Assessments</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>Personal Health Profile</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>Assessment History</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>Medical Report Vault</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>Medicine Analyzer</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_box</span>Multilingual Assistance</li>
+            </ul>
+            <div class="pt-2">
+              <a href="../patient-dashboard/PatientDashboard.html" class="inline-flex items-center gap-2 px-5 py-3 bg-light-primary text-light-on-primary border-2 border-light-outline rounded shadow-[4px_4px_0px_#171717] text-label-lg uppercase">
+                Explore Patient Experience
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Clinician Experience (Contrasting Lime Section) -->
+      <section id="clinicians" class="border-b-2 border-light-outline bg-lime-green text-on-lime-green">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div class="lg:col-span-5 flex flex-col gap-5">
+            <span class="self-start px-3 py-1 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded-sm text-label-md uppercase">Built for Clinicians</span>
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg uppercase text-balance">Better Insights. Clearer Context. Informed Care.</h2>
+            <p class="text-body-lg text-pretty">
+              A connected workspace that helps clinicians review patient information and access AI-assisted clinical insights while keeping final medical decisions under clinician control.
+            </p>
+            <ul class="flex flex-col gap-2 text-label-lg">
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>Patient Medical History &amp; Allergies</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>AI Assessment Review &amp; Pre-Consultation Summaries</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>Clinical Documentation &amp; Authorized Record Access</li>
+            </ul>
+            <div class="pt-2">
+              <a href="../clinician-dashboard/ClinicianDashboard.html" class="inline-flex items-center gap-2 px-5 py-3 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded shadow-[4px_4px_0px_#171717] text-label-lg uppercase">
+                Open Clinician Portal
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Clinician Workspace Mockup -->
+          <div class="lg:col-span-7 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded-md p-5 sm:p-6 shadow-[6px_6px_0px_#171717] flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-light-outline">
+              <span class="font-headline text-title-md">Clinician Review • ASM-8841</span>
+              <span class="px-2.5 py-1 bg-warning-container text-on-warning-container border-2 border-light-outline rounded-sm text-label-md">Pending Clinician Review</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 bg-light-surface border-2 border-light-outline rounded">
+                <p class="text-label-md text-light-on-surface-muted uppercase">Pre-Consultation Summary</p>
+                <p class="text-title-md mt-1">Aarav Sharma (PT-4092)</p>
+                <p class="text-body-md text-light-on-surface-muted mt-1">3-day dry cough, mild evening fever. Allergies: None.</p>
+              </div>
+              <div class="p-4 bg-lavender text-on-lavender border-2 border-light-outline rounded">
+                <p class="text-label-md uppercase">Authorized Records</p>
+                <p class="text-title-md mt-1">CBC Lab Report (Nov 24)</p>
+                <p class="text-body-md mt-1">WBC 7,800 /µL • Hb 14.2 g/dL</p>
+              </div>
+            </div>
+
+            <div class="p-4 bg-light-primary-container text-light-on-primary-container border-2 border-light-outline rounded flex flex-wrap items-center justify-between gap-3">
+              <p class="text-body-md"><strong>Clinician Notes:</strong> Independent evaluation &amp; follow-up plan ready to record.</p>
+              <span class="px-3 py-1 bg-lime-green text-on-lime-green border-2 border-light-outline rounded text-label-md">Mark Reviewed</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. AI and Medical Intelligence Architecture -->
+      <section id="technology" class="border-b-2 border-light-outline bg-light-surface">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-16 flex flex-col gap-8">
+          <div>
+            <p class="text-label-md text-light-on-surface-muted uppercase tracking-wider">Clinical AI Architecture</p>
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg text-light-on-surface uppercase mt-1">Not Just AI. AI With Context.</h2>
+          </div>
+
+          <!-- Visual Architecture Flow -->
+          <div class="bg-light-surface-card border-2 border-light-outline rounded-md p-6 shadow-[5px_5px_0px_#171717] grid grid-cols-1 lg:grid-cols-7 gap-4 items-center">
+            <div class="lg:col-span-2 p-4 bg-lavender text-on-lavender border-2 border-light-outline rounded text-center">
+              <p class="text-label-md uppercase">Inputs</p>
+              <p class="font-headline text-title-md mt-1">Medical Guidelines + Authorized Patient Records</p>
+            </div>
+            <div class="flex justify-center">
+              <span class="material-symbols-outlined text-[28px]" aria-hidden="true">arrow_forward</span>
+            </div>
+            <div class="lg:col-span-1 p-4 bg-light-primary text-light-on-primary border-2 border-light-outline rounded text-center">
+              <p class="text-label-md uppercase">Engine</p>
+              <p class="font-headline text-title-md mt-1">AI Assistance</p>
+            </div>
+            <div class="flex justify-center">
+              <span class="material-symbols-outlined text-[28px]" aria-hidden="true">arrow_forward</span>
+            </div>
+            <div class="lg:col-span-2 p-4 bg-lime-green text-on-lime-green border-2 border-light-outline rounded text-center">
+              <p class="text-label-md uppercase">Decision</p>
+              <p class="font-headline text-title-md mt-1">Clinician Independent Review</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <article class="p-5 bg-light-surface-card border-2 border-light-outline rounded-md shadow-[4px_4px_0px_#171717]">
+              <h3 class="text-title-md">Multilingual Understanding</h3>
+              <p class="text-body-md text-light-on-surface-muted mt-1">Captures symptom nuances across supported Indian languages.</p>
+            </article>
+            <article class="p-5 bg-light-surface-card border-2 border-light-outline rounded-md shadow-[4px_4px_0px_#171717]">
+              <h3 class="text-title-md">Knowledge Retrieval</h3>
+              <p class="text-body-md text-light-on-surface-muted mt-1">Grounds preliminary summaries in structured clinical references.</p>
+            </article>
+            <article class="p-5 bg-light-surface-card border-2 border-light-outline rounded-md shadow-[4px_4px_0px_#171717]">
+              <h3 class="text-title-md">Authorized Context</h3>
+              <p class="text-body-md text-light-on-surface-muted mt-1">Retrieves patient-specific history only with explicit permission.</p>
+            </article>
+            <article class="p-5 bg-light-surface-card border-2 border-light-outline rounded-md shadow-[4px_4px_0px_#171717]">
+              <h3 class="text-title-md">Clinician Control</h3>
+              <p class="text-body-md text-light-on-surface-muted mt-1">Doctors independently evaluate every case and guide next steps.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Privacy and Trust -->
+      <section id="privacy" class="border-b-2 border-light-outline bg-light-surface-card">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 lg:py-16 flex flex-col gap-8">
+          <div>
+            <p class="text-label-md text-light-on-surface-muted uppercase tracking-wider">Privacy &amp; Control</p>
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg text-light-on-surface uppercase mt-1">Your Health Data. Your Control.</h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            <article class="p-6 bg-light-surface border-2 border-light-outline rounded-md shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <span class="w-11 h-11 bg-lime-green text-on-lime-green border-2 border-light-outline rounded flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shield_person</span>
+              </span>
+              <h3 class="font-headline text-headline-sm">Patient-Controlled Sharing</h3>
+              <p class="text-body-md text-light-on-surface-muted">You decide which clinicians can view your medical records and assessment summaries, and revoke access anytime.</p>
+            </article>
+
+            <article class="p-6 bg-light-surface border-2 border-light-outline rounded-md shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <span class="w-11 h-11 bg-light-cyan text-on-light-cyan border-2 border-light-outline rounded flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">admin_panel_settings</span>
+              </span>
+              <h3 class="font-headline text-headline-sm">Role-Based Access</h3>
+              <p class="text-body-md text-light-on-surface-muted">Strict separation between patient accounts and verified clinician workspaces ensures data stays scoped.</p>
+            </article>
+
+            <article class="p-6 bg-light-surface border-2 border-light-outline rounded-md shadow-[5px_5px_0px_#171717] flex flex-col gap-3">
+              <span class="w-11 h-11 bg-lavender text-on-lavender border-2 border-light-outline rounded flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">lock</span>
+              </span>
+              <h3 class="font-headline text-headline-sm">Secure Access Tracking</h3>
+              <p class="text-body-md text-light-on-surface-muted">Authenticated sessions and transparent activity logs help you see when records are shared or reviewed.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Final CTA Banner -->
+      <section class="bg-light-surface py-12 lg:py-16 px-4 sm:px-6 lg:px-10">
+        <div class="max-w-7xl mx-auto bg-light-primary text-light-on-primary border-2 border-light-outline rounded-md p-8 lg:p-12 shadow-[6px_6px_0px_#171717] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="max-w-2xl">
+            <h2 class="font-display text-headline-lg-mobile lg:text-headline-lg uppercase text-balance">Let&#39;s Make Healthcare More Connected.</h2>
+            <p class="text-body-lg mt-2 text-pretty">Discover a smarter way to understand health information and support clinical care.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 shrink-0">
+            <a href="../auth-register/PatientRegister.html" class="px-6 py-3.5 bg-lime-green text-on-lime-green border-2 border-light-outline rounded shadow-[4px_4px_0px_#171717] text-label-lg uppercase whitespace-nowrap">Get Started</a>
+            <a href="../symptom-assessment/SymptomAssessment.html" class="px-6 py-3.5 bg-light-surface-card text-light-on-surface border-2 border-light-outline rounded shadow-[4px_4px_0px_#171717] text-label-lg uppercase whitespace-nowrap">Explore CuraLink</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 10. Bold Dark Neo-Brutalist Footer -->
+    <footer class="bg-light-on-surface text-light-surface border-t-2 border-light-outline">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-12 grid grid-cols-1 md:grid-cols-12 gap-8">
+        <div class="md:col-span-5 flex flex-col gap-3">
+          <span class="font-headline text-headline-md text-lime-green">CuraLink</span>
+          <p class="text-body-md text-light-surface-container max-w-sm">
+            AI-assisted multilingual symptom guidance, medical record organization, and clinician collaboration in one unified platform.
+          </p>
+        </div>
+
+        <div class="md:col-span-2 flex flex-col gap-2 text-body-md">
+          <p class="text-label-lg text-lime-green uppercase">Patients</p>
+          <a href="../patient-dashboard/PatientDashboard.html" class="hover:underline">Dashboard</a>
+          <a href="../symptom-assessment/SymptomAssessment.html" class="hover:underline">Symptom Check</a>
+          <a href="../medicine-analyzer/MedicineAnalyzer.html" class="hover:underline">Medicine Analyzer</a>
+        </div>
+
+        <div class="md:col-span-2 flex flex-col gap-2 text-body-md">
+          <p class="text-label-lg text-light-cyan uppercase">Clinicians</p>
+          <a href="../clinician-dashboard/ClinicianDashboard.html" class="hover:underline">Clinician Portal</a>
+          <a href="../clinician-assessment-reviews/ClinicianAssessmentReviews.html" class="hover:underline">Assessment Reviews</a>
+          <a href="../clinician-patients/ClinicianPatients.html" class="hover:underline">Patient Panel</a>
+        </div>
+
+        <div class="md:col-span-3 flex flex-col gap-2 text-body-md">
+          <p class="text-label-lg text-lavender uppercase">Legal &amp; Info</p>
+          <a href="#privacy" class="hover:underline">Privacy Policy</a>
+          <a href="#privacy" class="hover:underline">Terms of Service</a>
+          <a href="../support/Support.html" class="hover:underline">Contact &amp; Support</a>
+        </div>
+      </div>
+
+      <div class="border-t-2 border-light-surface-container/20 px-4 sm:px-6 lg:px-10 py-4 max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-label-md text-light-surface-container">
+        <span>Medical Disclaimer: CuraLink provides AI-assisted informational guidance and does not replace professional medical advice or emergency care.</span>
+        <span>© 2026 CuraLink</span>
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>

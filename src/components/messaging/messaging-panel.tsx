@@ -3,19 +3,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { requestJson } from "@/lib/client-request-cache";
 
 interface Conversation { id: string; otherParty: { name: string; image?: string }; lastMessage?: string; lastMessageAt?: string; appointmentId: string; }
 interface Message { id: string; sender_id: string; content: string; is_read: boolean; created_at: string; }
 interface Envelope<T> { success: boolean; data: T; message?: string; }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, headers: { "content-type": "application/json", ...init?.headers }, cache: "no-store" });
-  const payload = await response.json() as Envelope<T>;
+  const response = await requestJson<Envelope<T>>(url, { ...init, headers: { "content-type": "application/json", ...init?.headers }, cache: "no-store" });
+  const payload = response.body;
   if (!response.ok || !payload.success) throw new Error(payload.message ?? "The request could not be completed.");
   return payload.data;
 }
 
-export function MessagingPanel({ heading = "Messages" }: { heading?: string }) {
+export function MessagingPanel({ heading = "Messages", searchable = false }: { heading?: string; searchable?: boolean }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selected, setSelected] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -26,10 +27,15 @@ export function MessagingPanel({ heading = "Messages" }: { heading?: string }) {
   const [error, setError] = useState("");
   const [realtimeWarning, setRealtimeWarning] = useState("");
   const [userId, setUserId] = useState("");
+  const [conversationQuery, setConversationQuery] = useState("");
   const [client, setClient] = useState<SupabaseClient | null>(null);
   const loadedAppointment = useRef(false);
   const messagesRef = useRef<HTMLOListElement>(null);
   const activeConversation = conversations.find((conversation) => conversation.id === selected);
+  const visibleConversations = conversations.filter((conversation) =>
+    conversation.otherParty.name.toLowerCase().includes(conversationQuery.toLowerCase()) ||
+    (conversation.lastMessage ?? "").toLowerCase().includes(conversationQuery.toLowerCase()),
+  );
 
   const loadConversations = useCallback(async () => {
     const data = await api<Conversation[]>("/api/v1/conversations");
@@ -91,9 +97,17 @@ export function MessagingPanel({ heading = "Messages" }: { heading?: string }) {
     refresh();
     const channel = client.channel(`conversation:${selected}`, { config: { private: true } })
       .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `conversation_id=eq.${selected}` }, refresh)
-      .subscribe((status) => {
+      .subscribe((status, err) => {
         if (status === "SUBSCRIBED") setRealtimeWarning("");
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setRealtimeWarning("Live updates are disconnected. Use Refresh to check for new messages.");
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setRealtimeWarning("Live updates are disconnected. Use Refresh to check for new messages.");
+          if (process.env.NODE_ENV !== "production") {
+            console.error("[CuraLink Realtime] Conversation subscription failed", {
+              status,
+              message: err?.message ?? "No channel error detail was provided.",
+            });
+          }
+        }
       });
     return () => { active = false; void client.removeChannel(channel); };
   }, [client, selected, loadMessages]);
@@ -133,11 +147,12 @@ export function MessagingPanel({ heading = "Messages" }: { heading?: string }) {
     <div className="messaging-layout">
       <aside className="conversation-sidebar">
         <div className="conversation-sidebar-heading"><div><span>INBOX</span><h3>Conversations</h3></div><span className="conversation-count">{conversations.length}</span></div>
-        {loading ? <p className="conversation-empty-note" role="status">Loading chats…</p> : conversations.length ? <nav className="conversation-list" aria-label="Conversations">{conversations.map((conversation) => <button type="button" key={conversation.id} aria-pressed={selected === conversation.id} onClick={() => setSelected(conversation.id)}>
+        {searchable && conversations.length ? <label className="conversation-search"><span className="sr-only">Search patient conversations</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Search patients…" value={conversationQuery} onChange={(event) => setConversationQuery(event.target.value)} /></label> : null}
+        {loading ? <p className="conversation-empty-note" role="status">Loading chats…</p> : visibleConversations.length ? <nav className="conversation-list" aria-label="Conversations">{visibleConversations.map((conversation) => <button type="button" key={conversation.id} aria-pressed={selected === conversation.id} onClick={() => setSelected(conversation.id)}>
           <span className="conversation-avatar">{conversation.otherParty.name.trim().slice(0, 1).toUpperCase() || "C"}</span>
           <span className="conversation-preview"><strong>{conversation.otherParty.name}</strong><span>{conversation.lastMessage || "Start a conversation"}</span></span>
           {conversation.lastMessageAt ? <time>{new Date(conversation.lastMessageAt).toLocaleDateString([], { month: "short", day: "numeric" })}</time> : null}
-        </button>)}</nav> : <div className="conversation-empty-note"><span aria-hidden="true">✉</span><strong>No conversations yet</strong><p>Messages appear after an appointment is accepted.</p></div>}
+        </button>)}</nav> : conversations.length ? <div className="conversation-empty-note"><strong>No matching conversations</strong><p>Try a different patient name or message.</p></div> : <div className="conversation-empty-note"><span aria-hidden="true">✉</span><strong>No conversations yet</strong><p>Messages appear after an appointment is accepted.</p></div>}
       </aside>
       {activeConversation ? <main className="conversation-thread">
         <header className="conversation-thread-heading"><span className="conversation-avatar conversation-avatar-large">{activeConversation.otherParty.name.trim().slice(0, 1).toUpperCase() || "C"}</span><div><strong>{activeConversation.otherParty.name}</strong><span>Appointment conversation</span></div><button type="button" className="conversation-refresh" onClick={() => void refreshSelected()} disabled={refreshing} aria-label="Refresh messages">{refreshing ? "Checking…" : "↻ Refresh"}</button></header>
