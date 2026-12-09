@@ -27,6 +27,7 @@ vi.mock("@/server/db/mongodb", () => ({
 import { GET as getAssessmentHistory } from "@/app/api/v1/assessments/route";
 import { GET as getAssessment } from "@/app/api/v1/assessments/[assessmentId]/route";
 import Assessment from "@/server/models/Assessment";
+import AssessmentReview from "@/server/models/AssessmentReview";
 import User from "@/server/models/User";
 
 let mongo: MongoMemoryServer;
@@ -104,7 +105,7 @@ beforeEach(() => {
 afterEach(async () => {
   mocks.requireRole.mockReset();
   mocks.connectDB.mockReset();
-  await Promise.all([Assessment.deleteMany({}), User.deleteMany({})]);
+  await Promise.all([Assessment.deleteMany({}), AssessmentReview.deleteMany({}), User.deleteMany({})]);
 });
 
 afterAll(async () => {
@@ -173,6 +174,30 @@ describe("GET /api/v1/assessments", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual([]);
   });
+
+  it("marks only the patient's assessment with a non-empty clinician review", async () => {
+    const patient = await createPatient("review-history@example.com");
+    const clinician = await User.create({
+      googleSubject: "google-review-clinician",
+      email: "review-clinician@example.com",
+      name: "Dr. Example",
+      role: "clinician",
+      onboardingStatus: "complete",
+      status: "active",
+    });
+    const reviewed = await createAssessment(patient._id, "Reviewed symptom", new Date("2026-04-01T00:00:00.000Z"), "completed");
+    const noReview = await createAssessment(patient._id, "Other symptom", new Date("2026-03-01T00:00:00.000Z"), "completed");
+    await AssessmentReview.create({ assessmentId: reviewed._id, patientId: patient._id, clinicianId: clinician._id, notes: "Follow up with your clinician.", status: "completed" });
+    await AssessmentReview.create({ assessmentId: noReview._id, patientId: patient._id, clinicianId: clinician._id, notes: "   ", status: "in_progress" });
+    mocks.requireRole.mockResolvedValue(patient);
+
+    const response = await getAssessmentHistory(new Request("http://localhost/api/v1/assessments"));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data.find((item: { assessmentId: string }) => item.assessmentId === reviewed._id.toString()).hasClinicianReview).toBe(true);
+    expect(body.data.find((item: { assessmentId: string }) => item.assessmentId === noReview._id.toString()).hasClinicianReview).toBe(false);
+  });
 });
 
 describe("GET /api/v1/assessments/[assessmentId]", () => {
@@ -185,6 +210,15 @@ describe("GET /api/v1/assessments/[assessmentId]", () => {
       completedAt,
       "completed",
     );
+    const clinician = await User.create({
+      googleSubject: "google-report-clinician",
+      email: "report-clinician@example.com",
+      name: "Dr. Review",
+      role: "clinician",
+      onboardingStatus: "complete",
+      status: "active",
+    });
+    await AssessmentReview.create({ assessmentId: assessment._id, patientId: patient._id, clinicianId: clinician._id, notes: "Please discuss this report at follow-up.", status: "completed", updatedAt: completedAt });
     mocks.requireRole.mockResolvedValue(patient);
 
     const response = await getAssessment(
@@ -207,5 +241,10 @@ describe("GET /api/v1/assessments/[assessmentId]", () => {
         url: "https://pubmed.ncbi.nlm.nih.gov/123456/",
       })],
     });
+    expect(body.data.clinicianReviews).toEqual([expect.objectContaining({
+      clinicianName: "Dr. Review",
+      notes: "Please discuss this report at follow-up.",
+      status: "completed",
+    })]);
   });
 });

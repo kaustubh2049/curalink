@@ -221,6 +221,9 @@ export function PatientAssessmentHistory() {
                     {assessment.urgency} urgency
                   </span>
                 ) : null}
+                {assessment.hasClinicianReview ? (
+                  <span className="assessment-clinician-review-badge">Clinician review available</span>
+                ) : null}
                 <span className="assessment-history-open" aria-hidden="true">
                   View report →
                 </span>

@@ -51,6 +51,17 @@ const geminiEnvSchema = z.object({
     .default("gemini-3.8-flash"),
 });
 
+const openRouterEnvSchema = z.object({
+  OPENROUTER_API_KEY: z.string().trim().min(1),
+  OPENROUTER_MODEL: z
+    .string()
+    .trim()
+    .min(1)
+    .max(150)
+    .regex(/^[a-zA-Z0-9._:/-]+$/, "OPENROUTER_MODEL contains invalid characters.")
+    .default("nvidia/nemotron-3.5-super-vl:free"),
+});
+
 const ragEnvSchema = z.object({
   RAG_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
   RAG_SERVICE_TOKEN: z.string().trim().min(32),
@@ -60,12 +71,14 @@ export type ServerEnvironment = z.infer<typeof databaseEnvSchema>;
 export type AuthEnvironment = z.infer<typeof authEnvSchema>;
 export type AIEnvironment = z.infer<typeof aiEnvSchema>;
 export type GeminiEnvironment = z.infer<typeof geminiEnvSchema>;
+export type OpenRouterEnvironment = z.infer<typeof openRouterEnvSchema>;
 export type RagEnvironment = z.infer<typeof ragEnvSchema>;
 
 let validatedEnvironment: ServerEnvironment | null = null;
 let validatedAuthEnvironment: AuthEnvironment | null = null;
 let validatedAIEnvironment: AIEnvironment | null = null;
 let validatedGeminiEnvironment: GeminiEnvironment | null = null;
+let validatedOpenRouterEnvironment: OpenRouterEnvironment | null = null;
 let validatedRagEnvironment: RagEnvironment | null = null;
 
 export function getServerEnvironment(): ServerEnvironment {
@@ -120,6 +133,14 @@ export function getGeminiEnvironment(): GeminiEnvironment {
 
   validatedGeminiEnvironment = result.data;
   return validatedGeminiEnvironment;
+}
+
+export function getOpenRouterEnvironment(): OpenRouterEnvironment {
+  if (validatedOpenRouterEnvironment) return validatedOpenRouterEnvironment;
+  const result = openRouterEnvSchema.safeParse(process.env);
+  if (!result.success) throw new Error("OpenRouter environment configuration is invalid.");
+  validatedOpenRouterEnvironment = result.data;
+  return validatedOpenRouterEnvironment;
 }
 
 export function getRagEnvironment(): RagEnvironment {

@@ -380,7 +380,7 @@ export function MedicineAnalyzer() {
           </div>
           <div className="medicine-upload-note">
             <span aria-hidden="true">ⓘ</span>
-            <span>Your image is sent securely to Gemini for this analysis and is not saved by CuraLink.</span>
+            <span>Your image is sent securely for this analysis and is not saved by CuraLink.</span>
           </div>
         </div>
 
@@ -429,7 +429,7 @@ export function MedicineAnalyzer() {
             <span className="stitch-spinner" aria-hidden="true" />
             <div>
               <strong>Analyzing your medicine...</strong>
-              <p>Gemini is reading visible details and preparing general medicine information.</p>
+              <p>Reading visible details and preparing general medicine information.</p>
             </div>
           </div>
         ) : null}

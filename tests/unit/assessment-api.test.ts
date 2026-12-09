@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getAssessment } from "@/lib/api";
+import { getAssessment, getAssessmentHistory } from "@/lib/api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -55,6 +55,12 @@ describe("getAssessment", () => {
                 { stage: "lakshan", provider: "groq", model: "current-model", status: "completed" },
               ],
               result,
+              clinicianReviews: [{
+                clinicianName: "Dr. Example",
+                notes: "Please arrange a follow-up visit.",
+                status: "completed",
+                updatedAt: "2026-03-02T12:00:00.000Z",
+              }],
               createdAt: "2026-03-01T12:00:00.000Z",
               completedAt: "2026-03-01T12:00:02.000Z",
             },
@@ -72,10 +78,38 @@ describe("getAssessment", () => {
         { stage: "lakshan", provider: "groq", model: "current-model", status: "completed" },
       ],
       result,
+      clinicianReviews: [{
+        clinicianName: "Dr. Example",
+        notes: "Please arrange a follow-up visit.",
+        status: "completed",
+        updatedAt: "2026-03-02T12:00:00.000Z",
+      }],
     });
     expect(fetch).toHaveBeenCalledWith(
       `/api/v1/assessments/${assessmentId}`,
       expect.objectContaining({ cache: "no-store" }),
     );
+  });
+});
+
+describe("getAssessmentHistory clinician review indicator", () => {
+  it("accepts and returns the per-assessment review availability flag", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      data: [{
+        assessmentId: "65a000000000000000000002",
+        primarySymptom: "Headache",
+        severity: 4,
+        status: "completed",
+        urgency: "routine",
+        createdAt: "2026-03-01T12:00:00.000Z",
+        completedAt: "2026-03-01T12:05:00.000Z",
+        hasClinicianReview: true,
+      }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } })));
+
+    await expect(getAssessmentHistory()).resolves.toMatchObject([
+      { assessmentId: "65a000000000000000000002", hasClinicianReview: true },
+    ]);
   });
 });

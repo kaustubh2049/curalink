@@ -162,7 +162,6 @@ export function SymptomAssessmentForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [step, setStep] = useState<1 | 2>(1);
 
   useEffect(() => {
     const savedDraft = readAssessmentDraft(userId);
@@ -173,7 +172,6 @@ export function SymptomAssessmentForm({
     }
     setErrors({});
     setSubmitError("");
-    setStep(1);
     setLoadedUserId(userId);
   }, [preferredLanguage, userId]);
 
@@ -229,7 +227,6 @@ export function SymptomAssessmentForm({
     setValues(initialValues(preferredLanguage));
     setErrors({});
     setSubmitError("");
-    setStep(1);
   }
 
   return (
@@ -239,67 +236,33 @@ export function SymptomAssessmentForm({
         <Link className="assessment-action-secondary" href="/">Back to dashboard</Link>
       </section>
       <section className="assessment-stepper" aria-label="Assessment progress">
-        {["Language", "Symptoms", "Progress", "Results"].map((label, index) => {
+        {["Symptoms", "Progress", "Results"].map((label, index) => {
           const number = index + 1;
-          const canNavigate = number === 1 || number === 2;
-          const active = number === step;
           return (
-            <button
-              aria-current={active ? "step" : undefined}
-              aria-disabled={!canNavigate || undefined}
-              className={`assessment-step-tab${active ? " is-active" : ""}${number < step ? " is-complete" : ""}`}
-              disabled={!canNavigate}
+            <div
+              aria-current={number === 1 ? "step" : undefined}
+              className={`assessment-step-tab${number === 1 ? " is-active" : ""}`}
               key={label}
-              onClick={() => canNavigate && setStep(number as 1 | 2)}
-              type="button"
             >
-              <span>{number < step ? "✓" : number}</span>{label}
-            </button>
+              <span>{number}</span>{label}
+            </div>
           );
         })}
       </section>
 
       <AiProcessingConsentPanel consent={consent} pending={consentPending} error={consentError} onChange={onConsentChange} />
 
-      {step === 1 ? (
-        <section className="assessment-panel">
+      <form className="assessment-panel" noValidate onSubmit={(event) => void submit(event)}>
           <div className="assessment-panel-heading">
-            <div><p className="stitch-kicker">Guided assessment · Step 1 of 2</p><h2>Choose your preferred language</h2><p>Use the language you’re most comfortable with. You can also choose a different language for the report.</p></div>
-            <span className="assessment-language-count">文&nbsp; 11 languages</span>
+            <div><p className="stitch-kicker">Guided assessment</p><h2>Tell us what you’re experiencing</h2><p>Describe your symptoms naturally. Include when they began, where you feel them, and what else you’ve noticed.</p></div>
           </div>
-          <div className="assessment-language-grid" role="group" aria-label="Language used for symptoms">
-            {assessmentLanguages.map(({ name, native }) => (
-              <button
-                aria-pressed={values.inputLanguage === name}
-                className={`assessment-language-card${values.inputLanguage === name ? " is-selected" : ""}`}
-                key={name}
-                onClick={() => {
-                  updateField("inputLanguage", name);
-                  if (values.preferredLanguage === values.inputLanguage) updateField("preferredLanguage", name);
-                }}
-                type="button"
-              >
-                <span>{native}</span><small>{name}</small>
-              </button>
-            ))}
-          </div>
-          {errors.inputLanguage ? <p className="stitch-field-error" role="alert">{errors.inputLanguage}</p> : null}
+
           <div className="assessment-language-report">
             <label htmlFor="preferred-language">Language for your report</label>
             <select id="preferred-language" value={values.preferredLanguage} onChange={(event) => updateField("preferredLanguage", event.target.value)}>
               {assessmentLanguages.map(({ name }) => <option key={name} value={name}>{languageName(name)} · {name}</option>)}
             </select>
             {errors.preferredLanguage ? <span className="stitch-field-error" role="alert">{errors.preferredLanguage}</span> : null}
-          </div>
-          <div className="assessment-step-actions assessment-step-actions-end">
-            <button className="assessment-action-primary" onClick={() => setStep(2)} type="button">Continue to symptoms <span aria-hidden="true">→</span></button>
-          </div>
-        </section>
-      ) : (
-        <form className="assessment-panel" noValidate onSubmit={(event) => void submit(event)}>
-          <div className="assessment-panel-heading">
-            <div><p className="stitch-kicker">Guided assessment · Step 2 of 2</p><h2>Tell us what you’re experiencing</h2><p>Describe your symptoms naturally. Include when they began, where you feel them, and what else you’ve noticed.</p></div>
-            <span className="assessment-language-pill">{languageName(values.inputLanguage)} · {values.inputLanguage}</span>
           </div>
 
           {!consent.accepted ? <p className="assessment-inline-notice">AI processing consent is required before you can submit an assessment.</p> : null}
@@ -349,16 +312,14 @@ export function SymptomAssessmentForm({
             <textarea aria-describedby={errors.notes ? "assessment-notes-error" : undefined} aria-invalid={Boolean(errors.notes)} id="assessment-notes" maxLength={2000} onChange={(event) => updateField("notes", event.target.value)} placeholder="What makes it better or worse? Any other helpful context?" rows={3} value={values.notes} />
           </AssessmentField>
 
-          <div className="assessment-step-actions">
-            <button className="assessment-action-secondary" onClick={() => setStep(1)} type="button">← Back to language</button>
+          <div className="assessment-step-actions assessment-step-actions-end">
             <div className="assessment-submit-actions">
               <button className="assessment-action-secondary" disabled={submitting} onClick={discardDraft} type="button">Discard draft</button>
               <button className="assessment-action-primary" disabled={submitting || consentPending || !consent.accepted} type="submit">{submitting ? "Submitting…" : "Analyze symptoms"}<span aria-hidden="true">→</span></button>
             </div>
           </div>
           <p className="assessment-disclaimer"><strong>Medical disclaimer:</strong> This AI assessment provides informational guidance, not a confirmed diagnosis. For severe symptoms or an emergency, seek immediate medical care.</p>
-        </form>
-      )}
+      </form>
 
     </div>
   );

@@ -133,10 +133,18 @@ export interface AssessmentRecord {
   status: AssessmentStatus;
   agentRuns?: AssessmentAgentRun[];
   result?: AssessmentReport | null;
+  clinicianReviews?: ClinicianAssessmentReview[];
   createdAt: string;
   processingStartedAt?: string;
   completedAt?: string;
   lastError?: string | null;
+}
+
+export interface ClinicianAssessmentReview {
+  clinicianName: string;
+  notes: string;
+  status: "in_progress" | "completed";
+  updatedAt: string;
 }
 
 export interface AssessmentHistoryItem {
@@ -147,6 +155,7 @@ export interface AssessmentHistoryItem {
   urgency: AssessmentReport["urgency"] | null;
   createdAt: string;
   completedAt: string | null;
+  hasClinicianReview?: boolean;
 }
 
 export interface AssessmentSubmissionResult {
@@ -304,6 +313,14 @@ function isAssessmentRecord(value: unknown): value is AssessmentRecord {
     (value.result === undefined ||
       value.result === null ||
       isAssessmentReport(value.result)) &&
+    (value.clinicianReviews === undefined ||
+      (Array.isArray(value.clinicianReviews) && value.clinicianReviews.every((review) =>
+        isRecord(review) &&
+        typeof review.clinicianName === "string" &&
+        typeof review.notes === "string" &&
+        (review.status === "in_progress" || review.status === "completed") &&
+        typeof review.updatedAt === "string"
+      ))) &&
     typeof value.createdAt === "string" &&
     (value.processingStartedAt === undefined || typeof value.processingStartedAt === "string") &&
     (value.completedAt === undefined ||
@@ -328,7 +345,8 @@ function isAssessmentHistoryItem(
       value.urgency === "urgent" ||
       value.urgency === "routine") &&
     typeof value.createdAt === "string" &&
-    (value.completedAt === null || typeof value.completedAt === "string")
+    (value.completedAt === null || typeof value.completedAt === "string") &&
+    (value.hasClinicianReview === undefined || typeof value.hasClinicianReview === "boolean")
   );
 }
 

@@ -16,6 +16,7 @@ import { DELETE as deleteMedicineHistory, GET as getMedicineHistoryItem } from "
 import MedicineAnalysisHistory from "@/server/models/MedicineAnalysisHistory";
 import { AppError } from "@/server/errors";
 import type { MedicineAnalysis } from "@/lib/medicine-analysis";
+import sharp from "sharp";
 
 const report: MedicineAnalysis = {
   identification: { medicineName: "Test medicine", brandName: null, genericName: "Test ingredient", activeIngredients: ["Test ingredient"], strength: "Visible test strength", formulation: "Tablet", confidence: "high", identifiedInformation: ["The test label is readable."], uncertainInformation: [], uncertainties: [] },
@@ -39,13 +40,16 @@ function requestWithFile(file?: File, requestId?: string) {
   const headers = requestId ? { "x-analysis-request-id": requestId } : undefined;
   return new Request("http://localhost/api/v1/medicine-analyzer/analyze", { method: "POST", body: formData, headers });
 }
-function pngFile(bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])) { return new File([bytes], "medicine.png", { type: "image/png" }); }
+async function pngFile() {
+  const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: "white" } }).png().toBuffer();
+  return new File([new Uint8Array(bytes)], "medicine.png", { type: "image/png" });
+}
 function patient() { mocks.requireRole.mockResolvedValue({ role: "patient", _id: patientId }); }
 
 describe("Medicine Analyzer persistence and patient-owned history", () => {
   it("persists successful structured analysis without changing the response contract", async () => {
     patient(); mocks.analyzeMedicineImage.mockResolvedValue(report);
-    const response = await analyzeMedicine(requestWithFile(pngFile()));
+    const response = await analyzeMedicine(requestWithFile(await pngFile()));
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.data.identification.medicineName).toBe("Test medicine");
@@ -55,7 +59,7 @@ describe("Medicine Analyzer persistence and patient-owned history", () => {
 
   it("does not create a history record when Gemini fails", async () => {
     patient(); mocks.analyzeMedicineImage.mockRejectedValue(new AppError("DEPENDENCY_UNAVAILABLE", "Medicine analysis is temporarily unavailable. Please try again.", 503));
-    expect((await analyzeMedicine(requestWithFile(pngFile()))).status).toBe(503);
+    expect((await analyzeMedicine(requestWithFile(await pngFile()))).status).toBe(503);
     expect(await MedicineAnalysisHistory.countDocuments({ patientId })).toBe(0);
   });
 
@@ -70,7 +74,7 @@ describe("Medicine Analyzer persistence and patient-owned history", () => {
   it("returns an idempotent saved result when a submission is retried", async () => {
     patient();
     const saved = await MedicineAnalysisHistory.create({ patientId, requestId: "synthetic-request-retry", analysis: report });
-    const response = await analyzeMedicine(requestWithFile(pngFile(), "synthetic-request-retry"));
+    const response = await analyzeMedicine(requestWithFile(await pngFile(), "synthetic-request-retry"));
     expect(response.status).toBe(200);
     expect((await response.json()).history.id).toBe(saved._id.toString());
     expect(mocks.analyzeMedicineImage).not.toHaveBeenCalled();

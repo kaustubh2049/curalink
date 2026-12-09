@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/server/db/mongodb";
 import { requireRole } from "@/server/auth/guards";
 import Assessment from "@/server/models/Assessment";
+import AssessmentReview from "@/server/models/AssessmentReview";
 
 import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 
@@ -24,6 +25,14 @@ export async function GET(request: Request) {
       .sort({ createdAt: -1 })
       .lean();
 
+    const assessmentIds = assessments.map((assessment) => assessment._id);
+    const reviewedAssessmentIds = await AssessmentReview.distinct("assessmentId", {
+      patientId: user._id,
+      assessmentId: { $in: assessmentIds },
+      notes: { $regex: /\S/ },
+    });
+    const reviewedIds = new Set(reviewedAssessmentIds.map((id) => id.toString()));
+
     return NextResponse.json({
       success: true,
       correlationId,
@@ -33,6 +42,7 @@ export async function GET(request: Request) {
         severity: assessment.symptoms.severity,
         status: assessment.status,
         urgency: assessment.result?.urgency ?? null,
+        hasClinicianReview: reviewedIds.has(assessment._id.toString()),
         createdAt: assessment.createdAt.toISOString(),
         completedAt: assessment.completedAt?.toISOString() ?? null,
       })),

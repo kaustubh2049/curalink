@@ -58,6 +58,25 @@ export function AssessmentReport({
         </Link>
       </section>
 
+      {assessment.clinicianReviews?.length ? (
+        <section className="stitch-card patient-clinician-reviews" aria-labelledby="patient-clinician-reviews-title">
+          <div className="patient-clinician-reviews-heading">
+            <div><p className="stitch-kicker">Your care team</p><h2 id="patient-clinician-reviews-title">Clinician review</h2></div>
+            <span className="patient-clinician-review-count">{assessment.clinicianReviews.length} {assessment.clinicianReviews.length === 1 ? "review" : "reviews"}</span>
+          </div>
+          <p className="stitch-body">These notes are the clinician’s independent review and are separate from the AI-generated report above.</p>
+          <div className="patient-clinician-review-list">
+            {assessment.clinicianReviews.map((review, index) => (
+              <article className="patient-clinician-review" key={`${review.updatedAt}-${index}`}>
+                <div><strong>{review.clinicianName}</strong><time dateTime={review.updatedAt}>{formattedDate(review.updatedAt)}</time></div>
+                <p dir="auto">{review.notes}</p>
+                <small>{review.status === "completed" ? "Review completed" : "Review in progress"}</small>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {report.warningSigns.length > 0 ? (
         <section
           className={`assessment-warning-card assessment-warning-${report.urgency}`}
