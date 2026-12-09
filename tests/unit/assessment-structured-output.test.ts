@@ -15,7 +15,6 @@ vi.mock("@langchain/groq", () => ({
   },
 }));
 
-import { bhashaModelOutputSchema } from "@/server/assessments/agents/bhasha";
 import {
   shodhSynthesisSchema,
   surakshaOutputSchema,
@@ -69,7 +68,7 @@ afterEach(() => {
 });
 
 describe("structured assessment model calls", () => {
-  it("normalizes the five agent schemas for Groq strict mode", () => {
+  it("normalizes the four active agent schemas for Groq strict mode", () => {
     const symptoms: SymptomPayload = {
       primary: "Synthetic headache",
       additional: [],
@@ -78,7 +77,6 @@ describe("structured assessment model calls", () => {
       onset: "gradual",
     };
     const schemas = [
-      bhashaModelOutputSchema,
       createLakshanOutputSchema(symptoms),
       surakshaOutputSchema,
       shodhSynthesisSchema,
@@ -149,7 +147,6 @@ describe("structured assessment model calls", () => {
 
     vi.stubEnv("GROQ_API_KEY", "unit-test-groq-key");
     vi.stubEnv("GROQ_MODEL", "openai/gpt-oss-120b");
-    vi.stubEnv("GROQ_MAX_TOKENS_BHASHA", "777");
     vi.stubEnv("GROQ_MAX_TOKENS_LAKSHAN", "2400");
     vi.stubEnv("GROQ_MAX_TOKENS_SHODH", "1400");
     vi.stubEnv("GROQ_MAX_TOKENS_SURAKSHA", "1600");
@@ -165,7 +162,7 @@ describe("structured assessment model calls", () => {
       },
       raw: { response_metadata: {} },
     });
-    const groq = createGroqStructuredInvoker(optionalSchema, "bhasha");
+    const groq = createGroqStructuredInvoker(optionalSchema, "lakshan");
     const result = await invokeStructuredWithFallback(
       "Synthetic prompt",
       optionalSchema,
@@ -242,7 +239,6 @@ describe("structured assessment model calls", () => {
   it("captures actual Groq input, output, and total token usage", async () => {
     vi.stubEnv("GROQ_API_KEY", "unit-test-groq-key");
     vi.stubEnv("GROQ_MODEL", "synthetic-test-model");
-    vi.stubEnv("GROQ_MAX_TOKENS_BHASHA", "777");
     vi.stubEnv("GROQ_MAX_TOKENS_LAKSHAN", "2400");
     vi.stubEnv("GROQ_MAX_TOKENS_SHODH", "1400");
     vi.stubEnv("GROQ_MAX_TOKENS_SURAKSHA", "1600");
@@ -254,20 +250,20 @@ describe("structured assessment model calls", () => {
         response_metadata: {},
       },
     });
-    const groq = createGroqStructuredInvoker(resultSchema, "bhasha");
+    const groq = createGroqStructuredInvoker(resultSchema, "lakshan");
     const result = await invokeStructuredWithFallback(
       "Synthetic prompt",
       resultSchema,
       { groq: () => groq, gemini: () => { throw new Error("Gemini must not be called"); } },
-      "BhashaOutput",
+      "LakshanOutput",
     );
 
-    expect(result.agent).toBe("BhashaOutput");
+    expect(result.agent).toBe("LakshanOutput");
     expect(result.provider).toBe("groq");
     expect(result.tokenUsage).toEqual({ inputTokens: 123, outputTokens: 45, totalTokens: 168 });
     expect(result.latencyMs).toEqual(expect.any(Number));
     expect(result.retryCount).toBe(0);
-    expect(groqMocks.options).toMatchObject({ maxTokens: 777 });
+    expect(groqMocks.options).toMatchObject({ maxTokens: 2400 });
 
     for (const [agent, expected] of [["lakshan", 2400], ["shodh", 1400], ["suraksha", 1600], ["nidan", 2200]] as const) {
       const invoker = createGroqStructuredInvoker(resultSchema, agent);
@@ -338,13 +334,13 @@ describe("structured assessment model calls", () => {
       parsed: { status: "ok", itemCount: 1 },
       raw: { usage_metadata: { input_tokens: 20, output_tokens: 4, total_tokens: 24 }, response_metadata: { finish_reason: "length" } },
     });
-    const groq = createGroqStructuredInvoker(resultSchema, "bhasha");
+    const groq = createGroqStructuredInvoker(resultSchema, "lakshan");
     const gemini = invoker("gemini", async () => ({ status: "ok", itemCount: 2 }));
     const result = await invokeStructuredWithFallback(
       "Synthetic prompt",
       resultSchema,
       { groq: () => groq, gemini: () => gemini },
-      "BhashaOutput",
+      "LakshanOutput",
     );
     expect(result.provider).toBe("gemini");
     expect(result.output).toEqual({ status: "ok", itemCount: 2 });

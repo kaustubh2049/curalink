@@ -10,14 +10,14 @@ describe("assessment validation diagnostics", () => {
     const parsed = schema.safeParse({ symptoms: 42, privateNotes: "synthetic private symptom" });
     if (parsed.success) throw new Error("Expected validation to fail.");
 
-    logZodDiagnostics(parsed.error, "Bhasha input", "BhashaInput", "synthetic-id", {
+    logZodDiagnostics(parsed.error, "assessment input", "AssessmentInput", "synthetic-id", {
       symptoms: 42,
       privateNotes: "synthetic private symptom",
     });
 
     const output = log.mock.calls.flat().join(" ");
-    expect(output).toContain("Bhasha input");
-    expect(output).toContain("BhashaInput");
+    expect(output).toContain("assessment input");
+    expect(output).toContain("AssessmentInput");
     expect(output).toContain("symptoms: invalid_type; expected=string; received=number");
     expect(output).not.toContain("synthetic private symptom");
   });

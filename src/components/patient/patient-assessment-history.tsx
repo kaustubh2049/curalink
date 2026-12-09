@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   getAssessmentHistory,
@@ -68,6 +68,19 @@ export function PatientAssessmentHistory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [search, setSearch] = useState("");
+  const [historyFilter, setHistoryFilter] = useState<"all" | "urgent" | "routine">("all");
+
+  const filteredAssessments = useMemo(() => assessments.filter((assessment) => {
+    const matchesSearch = `${assessment.primarySymptom} ${assessment.status} ${assessment.urgency ?? ""}`.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesFilter = historyFilter === "all" || (historyFilter === "urgent"
+      ? assessment.urgency === "urgent" || assessment.urgency === "emergency"
+      : assessment.urgency === "routine");
+    return matchesSearch && matchesFilter;
+  }), [assessments, historyFilter, search]);
+  const completedCount = assessments.filter((assessment) => assessment.status === "completed").length;
+  const urgentCount = assessments.filter((assessment) => assessment.urgency === "urgent" || assessment.urgency === "emergency").length;
+  const latestAssessment = assessments[0];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -100,7 +113,7 @@ export function PatientAssessmentHistory() {
   }, [retry]);
 
   return (
-    <div className="stitch-page-stack">
+    <div className="stitch-page-stack patient-history-page">
       <section className="stitch-page-intro">
         <div>
           <p className="stitch-kicker">Your care journey</p>
@@ -116,6 +129,12 @@ export function PatientAssessmentHistory() {
         >
           Start an assessment
         </Link>
+      </section>
+
+      <section className="patient-history-summary" aria-label="Assessment summary">
+        <article><span className="patient-history-summary-icon">▣</span><div><small>Total assessments</small><strong>{assessments.length}</strong></div></article>
+        <article><span className="patient-history-summary-icon history-summary-lime">✓</span><div><small>Reports ready</small><strong>{completedCount}</strong></div></article>
+        <article className="history-summary-latest"><span className="patient-history-summary-icon">◷</span><div><small>Latest assessment</small><strong>{latestAssessment ? new Date(latestAssessment.createdAt).toLocaleDateString() : "Not yet"}</strong></div><Link href="/assessments/new">New assessment →</Link></article>
       </section>
 
       {loading ? (
@@ -163,11 +182,15 @@ export function PatientAssessmentHistory() {
       ) : null}
 
       {!loading && !error && assessments.length > 0 ? (
-        <section
-          aria-label="Previous assessments"
-          className="assessment-history-list"
-        >
-          {assessments.map((assessment) => (
+        <>
+        <section className="patient-history-toolbar" aria-label="Filter assessment history">
+          <div className="patient-history-filters" role="tablist" aria-label="Assessment urgency">
+            {([{ id: "all", label: `All (${assessments.length})` }, { id: "urgent", label: `Needs attention (${urgentCount})` }, { id: "routine", label: "Routine" }] as const).map((filter) => <button aria-selected={historyFilter === filter.id} className={historyFilter === filter.id ? "is-active" : ""} key={filter.id} onClick={() => setHistoryFilter(filter.id)} role="tab" type="button">{filter.label}</button>)}
+          </div>
+          <label className="patient-history-search"><span aria-hidden="true">⌕</span><span className="sr-only">Search past assessments</span><input onChange={(event) => setSearch(event.target.value)} placeholder="Search symptoms or status…" type="search" value={search} /></label>
+        </section>
+        <section aria-label="Previous assessments" className="assessment-history-list">
+          {filteredAssessments.map((assessment) => (
             <article className="stitch-card assessment-history-item" key={assessment.assessmentId}>
               <Link className="assessment-history-item-main" href={`/assessments/${encodeURIComponent(assessment.assessmentId)}`}>
                 <span className="assessment-history-icon" aria-hidden="true">✚</span>
@@ -206,7 +229,9 @@ export function PatientAssessmentHistory() {
               {assessment.status === "completed" ? <AssessmentSharing assessmentId={assessment.assessmentId} /> : null}
             </article>
           ))}
+          {filteredAssessments.length === 0 ? <div className="patient-history-no-results"><strong>No matching assessments</strong><p>Try another search or choose a different filter.</p></div> : null}
         </section>
+        </>
       ) : null}
     </div>
   );

@@ -5,14 +5,12 @@ const mocks = vi.hoisted(() => ({
   risk: "consultation" as "emergency" | "urgent" | "consultation" | "general",
   invalidLakshan: false,
   nidanInput: undefined as unknown,
-  bhasha: vi.fn(),
   lakshan: vi.fn(),
   suraksha: vi.fn(),
   shodh: vi.fn(),
   nidan: vi.fn(),
 }));
 
-vi.mock("@/server/assessments/agents/bhasha", () => ({ runBhashaAgent: mocks.bhasha }));
 vi.mock("@/server/assessments/agents/lakshan", () => ({ runLakshanAgent: mocks.lakshan }));
 vi.mock("@/server/assessments/agents/suraksha", () => ({ runSurakshaAgent: mocks.suraksha }));
 vi.mock("@/server/assessments/agents/shodh", () => ({ runShodhAgent: mocks.shodh }));
@@ -75,7 +73,6 @@ beforeEach(() => {
   mocks.risk = "consultation";
   mocks.invalidLakshan = false;
   mocks.nidanInput = undefined;
-  mocks.bhasha.mockReset();
   mocks.lakshan.mockReset().mockImplementation(async () => {
     mocks.order.push("lakshan");
     return {
@@ -110,7 +107,6 @@ describe("LangGraph assessment workflow", () => {
   it("runs Lakshan → Suraksha → conditional Shodh → Nidan with direct patient input", async () => {
     const result = await runAssessmentGraph(input);
     expect(mocks.order).toEqual(["lakshan", "suraksha", "shodh", "nidan"]);
-    expect(mocks.bhasha).not.toHaveBeenCalled();
     expect(result.agentRuns.map((item) => item.stage)).toEqual([
       "lakshan", "suraksha", "shodh", "nidan",
     ]);
@@ -143,7 +139,6 @@ describe("LangGraph assessment workflow", () => {
     });
 
     expect(result.report).toEqual(report);
-    expect(mocks.bhasha).not.toHaveBeenCalled();
     expect(mocks.lakshan).toHaveBeenCalledWith({
       symptoms,
       inputLanguage: "English",

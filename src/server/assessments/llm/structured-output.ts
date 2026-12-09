@@ -383,11 +383,10 @@ export class InvalidStructuredOutputError extends Error {
   }
 }
 
-export type AssessmentAgentName = "bhasha" | "lakshan" | "shodh" | "suraksha" | "nidan";
+export type AssessmentAgentName = "lakshan" | "shodh" | "suraksha" | "nidan";
 
 function maxTokensForAgent(environment: ReturnType<typeof getAIEnvironment>, agent: AssessmentAgentName) {
   const limits: Record<AssessmentAgentName, number> = {
-    bhasha: environment.GROQ_MAX_TOKENS_BHASHA,
     lakshan: environment.GROQ_MAX_TOKENS_LAKSHAN,
     shodh: environment.GROQ_MAX_TOKENS_SHODH,
     suraksha: environment.GROQ_MAX_TOKENS_SURAKSHA,
@@ -398,7 +397,6 @@ function maxTokensForAgent(environment: ReturnType<typeof getAIEnvironment>, age
 
 function assessmentAgentName(schemaName: string): AssessmentAgentName | undefined {
   const value = schemaName.toLowerCase();
-  if (value.startsWith("bhasha")) return "bhasha";
   if (value.startsWith("lakshan")) return "lakshan";
   if (value.startsWith("shodh")) return "shodh";
   if (value.startsWith("suraksha")) return "suraksha";

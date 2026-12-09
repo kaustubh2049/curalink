@@ -36,30 +36,6 @@ export const medicalContextSchema = z
   })
   .strict();
 
-export const bhashaOutputSchema = z
-  .object({
-    originalSymptomText: z.string().max(10_000),
-    declaredLanguage: assessmentLanguageSchema,
-    detectedLanguage: z.string().max(40).nullable(),
-    normalizedSymptomDescription: z.string().max(3000),
-    interpretations: z
-      .array(
-        z
-          .object({
-            originalPhrase: z.string().min(1).max(500),
-            normalizedMeaning: z.string().min(1).max(500),
-            certainty: z.enum(["clear", "ambiguous"]),
-          })
-          .strict(),
-      )
-      .max(30),
-    translationUncertainty: z.enum(["none", "some", "high"]),
-    ambiguousExpressions: z.array(z.string().min(1).max(300)).max(15),
-    clarificationRequired: z.boolean(),
-    clarificationQuestions: z.array(z.string().min(1).max(300)).max(10),
-  })
-  .strict();
-
 export const lakshanOutputSchema = z
   .object({
     researchSearchTerms: z.array(z.string().min(1).max(100)).max(10),
@@ -169,7 +145,6 @@ export const agentRunSchema = z
 export type AssessmentLanguage = z.infer<typeof assessmentLanguageSchema>;
 export type SymptomPayload = z.infer<typeof symptomPayloadSchema>;
 export type MedicalContext = z.infer<typeof medicalContextSchema>;
-export type BhashaOutput = z.infer<typeof bhashaOutputSchema>;
 export type LakshanOutput = z.infer<typeof lakshanOutputSchema>;
 export type SurakshaOutput = z.infer<typeof surakshaOutputSchema>;
 export type ShodhOutput = z.infer<typeof shodhOutputSchema>;

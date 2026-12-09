@@ -1,6 +1,7 @@
-import Link from "next/link";
 import { MedicineAnalyzer } from "@/components/patient/medicine-analyzer";
-import { ClinicianDirectory, PatientAppointments, PatientMedicalRecords, PatientMessages, PatientNotifications, PatientSupport, PatientSettings } from "@/components/patient/portal-workflows";
+import { PatientMessages, PatientNotifications, PatientSettings } from "@/components/patient/portal-workflows";
+import { ClinicianDirectory, PatientAppointments, PatientMedicalRecords, PatientSupport } from "@/components/patient/patient-portal-pages";
+import { PatientAssessmentHistory } from "@/components/patient/patient-assessment-history";
 
 export type PatientFeature =
   | "diagnosis-history"
@@ -80,6 +81,7 @@ export function PatientFeaturePage({ feature }: { feature: PatientFeature }) {
   if (feature === "medicine-analyzer") {
     return <MedicineAnalyzer />;
   }
+  if (feature === "diagnosis-history") return <PatientAssessmentHistory />;
   if (feature === "find-doctors") return <ClinicianDirectory />;
   if (feature === "appointments") return <PatientAppointments />;
   if (feature === "medical-records") return <PatientMedicalRecords />;
@@ -88,36 +90,5 @@ export function PatientFeaturePage({ feature }: { feature: PatientFeature }) {
   if (feature === "support") return <PatientSupport />;
   if (feature === "settings") return <PatientSettings />;
 
-  const details = featureDetails[feature];
-
-  return (
-    <div className="stitch-page-stack">
-      <section className="stitch-page-intro">
-        <div>
-          <p className="stitch-kicker">CuraLink patient workspace</p>
-          <h2>{details.title}</h2>
-          <p className="stitch-body">{details.description}</p>
-        </div>
-      </section>
-      <section className="stitch-card feature-empty-card">
-        <span className="feature-empty-icon" aria-hidden="true">
-          ◌
-        </span>
-        <h3>This section is not connected yet</h3>
-        <p className="stitch-body">{details.missing}</p>
-        <p className="stitch-caption">
-          Sample appointments, doctors, messages, and records are intentionally
-          not shown.
-        </p>
-        {feature === "diagnosis-history" ? (
-          <Link
-            className="stitch-button stitch-button-primary"
-            href="/assessments/new"
-          >
-            Start a symptom assessment
-          </Link>
-        ) : null}
-      </section>
-    </div>
-  );
+  return null;
 }

@@ -32,6 +32,35 @@ describe("patient assessment progress timeline", () => {
     ]);
   });
 
+  it("ignores historical Bhasha metadata when calculating active progress", () => {
+    const historicRuns = [
+      { stage: "bhasha", provider: "groq", model: "legacy-model", status: "completed" },
+      { stage: "lakshan", provider: "groq", model: "current-model", status: "completed" },
+    ] as const;
+    const withoutHistory = getAssessmentProgress("processing", createdAt, [], undefined, createdAt, baseTime + 19_000);
+    const withHistory = getAssessmentProgress("processing", createdAt, [...historicRuns], undefined, createdAt, baseTime + 19_000);
+
+    expect(withHistory).toEqual(withoutHistory);
+    expect(withHistory).toHaveLength(4);
+    expect(withHistory.map((item) => item.stage.name)).toEqual([
+      "Lakshan", "Suraksha", "Shodh", "Nidan",
+    ]);
+
+    const completedWithHistory = getAssessmentProgress(
+      "completed",
+      createdAt,
+      [...historicRuns, { stage: "shodh", provider: "none", model: "not-run", status: "skipped" }],
+      "skipped",
+      undefined,
+      baseTime,
+    );
+    expect(completedWithHistory).toHaveLength(4);
+    expect(completedWithHistory.map((item) => item.stage.name)).toEqual([
+      "Lakshan", "Suraksha", "Shodh", "Nidan",
+    ]);
+    expect(completedWithHistory[2]).toMatchObject({ state: "skipped", detail: "Not required" });
+  });
+
   it("marks Shodh as not required only when execution metadata says it was skipped", () => {
     const progress = getAssessmentProgress(
       "completed",

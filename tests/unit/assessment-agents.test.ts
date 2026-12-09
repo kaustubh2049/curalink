@@ -29,13 +29,11 @@ vi.mock("@/server/assessments/research/pubmed", () => ({
   retrievePubMedArticles: mocks.retrievePubMedArticles,
 }));
 
-import { runBhashaAgent } from "@/server/assessments/agents/bhasha";
 import { runLakshanAgent } from "@/server/assessments/agents/lakshan";
 import { runNidanAgent } from "@/server/assessments/agents/nidan";
 import { runShodhAgent } from "@/server/assessments/agents/shodh";
 import { runSurakshaAgent } from "@/server/assessments/agents/suraksha";
-import type { BhashaOutput, LakshanOutput, ShodhOutput, SurakshaOutput } from "@/server/assessments/agents/contracts";
-import { languageSymptomExamples } from "../fixtures/assessment-languages";
+import type { LakshanOutput, ShodhOutput, SurakshaOutput } from "@/server/assessments/agents/contracts";
 
 const symptoms = {
   primary: "Headache",
@@ -51,33 +49,6 @@ const medicalContext = {
   surgeries: [],
   familyHistory: [],
 };
-
-function bhashaOutput(inputLanguage = "English", text = JSON.stringify(symptoms)): BhashaOutput {
-  return {
-    originalSymptomText: text,
-    declaredLanguage: inputLanguage as BhashaOutput["declaredLanguage"],
-    detectedLanguage: inputLanguage,
-    normalizedSymptomDescription: "Headache",
-    interpretations: [{ originalPhrase: "Headache", normalizedMeaning: "Headache", certainty: "clear" }],
-    translationUncertainty: "none",
-    ambiguousExpressions: [],
-    clarificationRequired: false,
-    clarificationQuestions: [],
-  };
-}
-
-function bhashaModelOutput(inputLanguage = "English", text = JSON.stringify(symptoms)) {
-  const full = bhashaOutput(inputLanguage, text);
-  return {
-    detectedLanguage: full.detectedLanguage,
-    normalizedSymptomDescription: full.normalizedSymptomDescription,
-    interpretations: full.interpretations,
-    translationUncertainty: full.translationUncertainty,
-    ambiguousExpressions: full.ambiguousExpressions,
-    clarificationRequired: full.clarificationRequired,
-    clarificationQuestions: full.clarificationQuestions,
-  };
-}
 
 function lakshanOutput(): LakshanOutput {
   return {
@@ -127,44 +98,7 @@ beforeEach(() => {
   mocks.retrievePubMedArticles.mockReset();
 });
 
-describe("five assessment agents", () => {
-  it.each(languageSymptomExamples)("Bhasha preserves original $language input", async ({ language, symptom }) => {
-    const inputSymptoms = { ...symptoms, primary: symptom };
-    const original = JSON.stringify(inputSymptoms);
-    mocks.responses.push(bhashaModelOutput(language, original));
-
-    const result = await runBhashaAgent({ symptoms: inputSymptoms, inputLanguage: language });
-
-    expect(result.output.originalSymptomText).toBe(original);
-    expect(result.output.declaredLanguage).toBe(language);
-    expect(result.run.provider).toBe("groq");
-    expect(mocks.prompts[0]).not.toContain("originalSymptomText");
-    expect(mocks.prompts[0].split(original)).toHaveLength(2);
-  });
-
-  it("uses the validated patient payload as the authoritative original text and language", async () => {
-    mocks.responses.push(bhashaModelOutput("Hindi", "model changed the original payload"));
-
-    const result = await runBhashaAgent({ symptoms, inputLanguage: "English" });
-
-    expect(result.output.originalSymptomText).toBe(JSON.stringify(symptoms));
-    expect(result.output.declaredLanguage).toBe("English");
-  });
-
-  it("Bhasha keeps unclear expressions marked as uncertain", async () => {
-    mocks.responses.push({
-      ...bhashaModelOutput(),
-      interpretations: [{ originalPhrase: "head feels strange", normalizedMeaning: "Unclear sensation", certainty: "ambiguous" }],
-      translationUncertainty: "some",
-      ambiguousExpressions: ["head feels strange"],
-      clarificationRequired: true,
-      clarificationQuestions: ["Can you describe the sensation?"] ,
-    });
-    const result = await runBhashaAgent({ symptoms, inputLanguage: "English" });
-    expect(result.output.clarificationRequired).toBe(true);
-    expect(result.output.translationUncertainty).toBe("some");
-  });
-
+describe("four active assessment agents", () => {
   it("Lakshan returns validated extracted symptom and context fields", async () => {
     mocks.responses.push({
       ...lakshanOutput(),
@@ -188,12 +122,11 @@ describe("five assessment agents", () => {
     expect(mocks.prompts[0].split(JSON.stringify(symptoms))).toHaveLength(2);
   });
 
-  it("builds Lakshan input from original symptoms and medical context without an upstream translation stage", async () => {
+  it("builds Lakshan input directly from original symptoms and medical context", async () => {
     mocks.responses.push(lakshanOutput());
     await runLakshanAgent({ symptoms, inputLanguage: "English", preferredLanguage: "English", medicalContext });
     expect(mocks.prompts[0]).toContain(JSON.stringify(symptoms));
     expect(mocks.prompts[0]).toContain(JSON.stringify(medicalContext));
-    expect(mocks.prompts[0]).not.toContain("Bhasha");
   });
 
   it.each([
@@ -255,7 +188,6 @@ describe("five assessment agents", () => {
     expect(mocks.prompts[0]).toContain("Lakshan structured findings");
     expect(mocks.prompts[0]).toContain("For emergency risk, include immediate emergency-care guidance");
     expect(mocks.prompts[0]).toContain("Keep the rationale to one or two concise sentences");
-    expect(mocks.prompts[0]).not.toContain("Bhasha interpretation");
   });
 
   it("Shodh returns an explicit unavailable result when PubMed retrieval fails", async () => {
@@ -313,7 +245,6 @@ describe("five assessment agents", () => {
     expect(result.output.recommendations).toContain("Discuss persistent symptoms with a clinician.");
     expect(result.output.disclaimer).toContain("Not clinically validated.");
     expect(result.output.researchSources).toBeUndefined();
-    expect(mocks.prompts[0]).not.toContain("Bhasha interpretation");
   });
 
   it("Nidan omits full abstracts from its prompt but keeps verified abstracts in the report", async () => {
