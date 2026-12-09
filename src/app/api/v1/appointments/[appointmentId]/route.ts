@@ -13,6 +13,7 @@ import { assertAppointmentAvailability, releaseAppointmentTime, reserveAppointme
 import { createCalendarEvent, deleteCalendarEvent, updateCalendarEvent } from "@/server/portal/google-calendar";
 import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 import { readValidatedJson } from "@/server/validation/request";
+import { removeAppointmentReminders } from "@/server/notifications/appointment-reminders";
 
 type Context = { params: Promise<{ appointmentId: string }> };
 export async function PATCH(request: Request, context: Context) {
@@ -96,6 +97,7 @@ export async function PATCH(request: Request, context: Context) {
       const result = await Appointment.findOneAndUpdate({ _id: appointment._id, status: "accepted" }, { $set: { status: "reschedule_requested", proposedStartAt: input.startAt, proposedEndAt: input.endAt } }, { new: true });
       if (!result) throw new AppError("CONFLICT", "Appointment state changed before the proposal was saved.", 409);
       reservation = undefined;
+      await removeAppointmentReminders(result._id);
       await notify(result.patientId, "New appointment time proposed", "Review the proposed appointment time in your appointments.");
       return NextResponse.json({ success: true, correlationId, data: { status: result.status, proposedStartAt: result.proposedStartAt, proposedEndAt: result.proposedEndAt } });
     }
@@ -115,6 +117,7 @@ export async function PATCH(request: Request, context: Context) {
       }, { new: true });
       if (!result) throw new AppError("CONFLICT", "Appointment state changed before rescheduling completed.", 409);
       await reservation.commit(); reservation = undefined;
+      await removeAppointmentReminders(result._id);
       await notify(result.clinicianId, "Patient accepted new appointment time", "The appointment schedule was updated.");
       return NextResponse.json({ success: true, correlationId, data: { status: result.status, startAt: result.startAt, endAt: result.endAt } });
     }
@@ -126,6 +129,7 @@ export async function PATCH(request: Request, context: Context) {
       const result = await Appointment.findOneAndUpdate({ _id: appointment._id, status: appointment.status }, { $set: { status: "cancelled" }, $unset: { meetUrl: 1, proposedStartAt: 1, proposedEndAt: 1 } }, { new: true });
       if (!result) throw new AppError("CONFLICT", "Appointment state changed before cancellation completed.", 409);
       await releaseAppointmentTime(result._id);
+      await removeAppointmentReminders(result._id);
       await notify(user.role === "patient" ? result.clinicianId : result.patientId, "Appointment cancelled", "An appointment was cancelled.");
       return NextResponse.json({ success: true, correlationId, data: { status: result.status } });
     }

@@ -6132,6 +6132,73 @@ h3 {
   .cl-review-detail-heading { align-items: flex-start; flex-direction: column; }
 }
 
+/* Clinician personal research library and source viewer */
+.cl-research-assistant { gap: 1rem; }
+.cl-research-hero { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; border: 1px solid #d7e2ef; border-radius: 18px; background: linear-gradient(115deg, #eaf1ff, #e9f8f4); box-shadow: 0 12px 30px #20406b12; }
+.cl-research-hero h2 { margin: 0.2rem 0 0.45rem; font-size: clamp(1.5rem, 2vw, 2rem); }
+.cl-research-hero p:last-child { margin: 0; color: #536579; }
+.cl-research-health { flex: 0 0 auto; padding: 0.5rem 0.75rem; border-radius: 999px; background: #fff; font-size: 0.85rem; font-weight: 700; }
+.cl-research-health.health-available { color: #13744d; }
+.cl-research-health.health-unavailable { color: #ad3e36; }
+.cl-research-layout { display: grid; grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.5fr); align-items: start; gap: 1rem; }
+.cl-research-sidebar { gap: 1rem; }
+.cl-research-panel, .cl-research-chat { border: 1px solid #dbe5ef; border-radius: 16px; box-shadow: 0 8px 24px #223b5910; }
+.cl-research-panel-heading, .cl-research-chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.cl-research-panel-heading h3, .cl-research-chat-heading h3 { margin: 0 0 0.5rem; }
+.cl-research-panel-heading .cl-eyebrow, .cl-research-chat-heading .cl-eyebrow { margin: 0 0 0.2rem; color: #64748b; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.cl-research-upload { display: grid; gap: 0.65rem; padding: 0.8rem 0; border-bottom: 1px solid #e7edf4; }
+.cl-research-upload small, .cl-research-document small, .cl-research-conversation-open small { color: #64748b; font-size: 0.78rem; }
+.cl-research-upload input[type="file"] { display: block; width: 100%; margin-top: 0.45rem; font-size: 0.8rem; }
+.cl-research-search { display: block; margin: 0.8rem 0; }
+.cl-research-search input { width: 100%; margin-top: 0.35rem; }
+.cl-research-document-list, .cl-research-conversation-list { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+.cl-research-document-list > li { display: grid; gap: 0.45rem; padding: 0.65rem; border: 1px solid #e2eaf2; border-radius: 10px; background: #fbfdff; }
+.cl-research-document { display: flex; align-items: flex-start; gap: 0.55rem; cursor: pointer; }
+.cl-research-document input { margin-top: 0.25rem; accent-color: #5267f2; }
+.cl-research-document > span { display: grid; min-width: 0; gap: 0.18rem; }
+.cl-research-document strong { overflow-wrap: anywhere; font-size: 0.88rem; }
+.cl-research-status { justify-self: start; padding: 0.12rem 0.45rem; border-radius: 999px; background: #eef2f7; color: #475569; font-size: 0.7rem; font-style: normal; font-weight: 700; text-transform: capitalize; }
+.cl-research-status.status-indexed { background: #e4f7ed; color: #18724b; }
+.cl-research-status.status-failed { background: #ffefed; color: #a13c35; }
+.cl-research-document-actions { display: flex; gap: 0.75rem; padding-left: 1.45rem; }
+.cl-research-document-actions button, .cl-research-conversation-list li > button:not(.cl-research-conversation-open) { padding: 0; border: 0; background: transparent; color: #4f5cc8; cursor: pointer; font-size: 0.78rem; }
+.cl-research-conversation-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.4rem; padding: 0.55rem; border-radius: 10px; }
+.cl-research-conversation-list li.is-active { background: #eef3ff; }
+.cl-research-conversation-open { display: grid; min-width: 0; gap: 0.18rem; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.cl-research-conversation-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-research-chat { display: grid; grid-template-rows: auto minmax(320px, 1fr) auto; min-height: 720px; padding: 0; overflow: hidden; }
+.cl-research-chat-heading { padding: 1.2rem 1.35rem; border-bottom: 1px solid #e7edf4; background: #fcfdff; }
+.cl-research-chat-heading p:last-child { max-width: 650px; margin: 0; overflow-wrap: anywhere; color: #64748b; font-size: 0.84rem; }
+.cl-research-messages { display: flex; flex-direction: column; gap: 0.9rem; padding: 1.1rem; overflow: auto; }
+.cl-research-message { max-width: 90%; padding: 0.85rem 1rem; border: 1px solid #e0e8f0; border-radius: 14px; background: #fff; }
+.cl-research-message.message-user { align-self: flex-end; border-color: #d8e3ff; background: #eef3ff; }
+.cl-research-message > p { margin: 0.4rem 0; white-space: pre-wrap; line-height: 1.55; }
+.cl-research-message time { color: #64748b; font-size: 0.72rem; }
+.cl-research-citations { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.6rem 0; }
+.cl-research-citations > span { color: #64748b; font-size: 0.75rem; font-weight: 700; }
+.cl-research-citations button { padding: 0.3rem 0.5rem; border: 1px solid #cad8ed; border-radius: 7px; background: #fff; color: #344aa8; cursor: pointer; font-size: 0.75rem; }
+.cl-research-chat-empty { align-self: center; max-width: 420px; margin: auto; padding: 2rem; text-align: center; }
+.cl-research-chat-empty > span { color: #5267f2; font-size: 2rem; }
+.cl-research-chat-empty p, .cl-research-thinking { color: #64748b; }
+.cl-research-question { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.55rem; padding: 1rem; border-top: 1px solid #e7edf4; background: #fcfdff; }
+.cl-research-question textarea { min-height: 80px; resize: vertical; }
+.cl-research-question small { grid-column: 1 / -1; color: #64748b; }
+.cl-research-page-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 1rem; background: #0d172a88; }
+.cl-research-page-modal { display: grid; gap: 0.7rem; width: min(900px, 96vw); max-height: 94vh; overflow: auto; border: 1px solid #dbe5ef; border-radius: 16px; box-shadow: 0 24px 70px #06112644; }
+.cl-research-page-modal header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.cl-research-page-modal header h3 { margin: 0; }
+.cl-research-page-modal img { display: block; max-width: 100%; height: auto; margin: auto; border: 1px solid #e2e8f0; }
+.cl-research-page-modal > a { justify-self: end; color: #4054c4; }
+.medicine-history-card { border: 1px solid #dbe5ef; border-radius: 16px; box-shadow: 0 8px 24px #223b5910; }
+.medicine-history-list { display: grid; gap: 0.6rem; }
+.medicine-history-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.7rem; padding: 0.75rem; border: 1px solid #e2eaf2; border-radius: 10px; }
+.medicine-history-row > div { flex: 1 1 220px; }
+.medicine-history-row p { margin: 0.25rem 0 0; color: #64748b; font-size: 0.8rem; }
+.appointment-card { scroll-margin-top: 90px; }
+
+@media (max-width: 1000px) { .cl-research-layout { grid-template-columns: minmax(0, 1fr); } .cl-research-chat { min-height: 600px; } }
+@media (max-width: 560px) { .cl-research-hero { align-items: flex-start; flex-direction: column; } .cl-research-chat { min-height: 75vh; } .cl-research-message { max-width: 100%; } .cl-research-question { grid-template-columns: minmax(0, 1fr); } .cl-research-question small { grid-column: auto; } }
+
 /* Visual system from the root ui/*.html references. */
 :root {
   --cl-ref-paper: #f8f7f2;

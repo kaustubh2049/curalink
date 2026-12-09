@@ -6,7 +6,7 @@ import ClinicianProfile from "@/server/models/ClinicianProfile";
 import User from "@/server/models/User";
 import Notification from "@/server/models/Notification";
 import { appointmentCreateSchema } from "@/server/portal/validation";
-import { assertAppointmentAvailability, reserveAppointmentTime } from "@/server/portal/appointments";
+import { assertAppointmentAvailability, isAppointmentJoinEligible, reserveAppointmentTime } from "@/server/portal/appointments";
 import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 import { readValidatedJson } from "@/server/validation/request";
 
@@ -21,13 +21,16 @@ export async function GET(request: Request) {
     const ids = records.map((a) => user.role === "patient" ? a.clinicianId : a.patientId);
     const users = await User.find({ _id: { $in: ids } }).select("name email").lean();
     const userMap = new Map(users.map((u) => [u._id.toString(), u]));
+    const now = new Date();
     return NextResponse.json({ success: true, correlationId, data: records.map((a) => ({
       id: a._id.toString(), patientId: a.patientId.toString(), clinicianId: a.clinicianId.toString(),
       otherPartyName: userMap.get((user.role === "patient" ? a.clinicianId : a.patientId).toString())?.name ?? "",
       type: a.type, startAt: a.startAt, endAt: a.endAt, timezone: a.timezone, reason: a.reason,
       status: a.status, rejectionReason: a.rejectionReason,
       proposedStartAt: a.proposedStartAt, proposedEndAt: a.proposedEndAt,
-      meetUrl: a.status === "accepted" ? a.meetUrl : undefined,
+      canJoinMeeting: isAppointmentJoinEligible(a, now),
+      meetingLinkConfigured: a.status === "accepted" && a.type === "online" && Boolean(a.meetUrl),
+      appointmentEnded: a.status === "accepted" && a.endAt <= now,
       clinicAddress: a.type === "offline" ? a.clinicAddress : undefined,
     })) });
   } catch (error) { return errorResponse(error, correlationId); }

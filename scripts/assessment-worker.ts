@@ -5,11 +5,14 @@ import connectDB from "../src/server/db/mongodb";
 import { processAssessment } from "../src/server/assessments/process-assessment";
 import { claimNextAssessment, releaseUnstartedClaim } from "../src/server/assessments/worker-claims";
 import { logAssessmentOperation } from "../src/server/ai/assessment-logger";
+import { createDueAppointmentReminders } from "../src/server/notifications/appointment-reminders";
 
 loadEnvConfig(process.cwd());
 
 const POLL_INTERVAL = 3000;
+const APPOINTMENT_REMINDER_INTERVAL = 30_000;
 let stopping = false;
+let reminderTimer: ReturnType<typeof setInterval> | undefined;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -22,6 +25,18 @@ async function startWorker(): Promise<void> {
       "SUCCESS",
       `MongoDB connection successful [database:${mongoose.connection.name || "unknown"}].`,
     );
+
+    const generateReminderBatch = async () => {
+      try {
+        const count = await createDueAppointmentReminders();
+        if (count) logAssessmentOperation("SUCCESS", `Upcoming appointment reminders created [count:${count}].`);
+      } catch {
+        logAssessmentOperation("WARN", "Appointment reminder sweep failed; it will retry on the next worker cycle.");
+      }
+    };
+    await generateReminderBatch();
+    reminderTimer = setInterval(() => void generateReminderBatch(), APPOINTMENT_REMINDER_INTERVAL);
+    reminderTimer.unref();
 
     let waitingLogged = false;
     let activeAssessmentId: string | undefined;
@@ -94,6 +109,7 @@ async function startWorker(): Promise<void> {
       }
     }
   } finally {
+    if (reminderTimer) clearInterval(reminderTimer);
     if (mongoose.connection.readyState !== 0) {
       await mongoose.disconnect();
     }

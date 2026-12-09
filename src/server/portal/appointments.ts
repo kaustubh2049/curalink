@@ -112,3 +112,18 @@ export async function reserveAppointmentTime(appointment: IAppointment & { _id: 
 export async function releaseAppointmentTime(appointmentId: Types.ObjectId) {
   await AppointmentSlot.deleteMany({ appointmentId });
 }
+
+/** Only accepted online consultations can be joined during their UTC interval. */
+export function isAppointmentJoinEligible(appointment: {
+  status: string;
+  type: string;
+  startAt: Date | string;
+  endAt: Date | string;
+  meetUrl?: string | null;
+}, now = new Date()): boolean {
+  const startAt = new Date(appointment.startAt).getTime();
+  const endAt = new Date(appointment.endAt).getTime();
+  const current = now.getTime();
+  return appointment.status === "accepted" && appointment.type === "online" && Boolean(appointment.meetUrl) &&
+    Number.isFinite(startAt) && Number.isFinite(endAt) && current >= startAt && current < endAt;
+}

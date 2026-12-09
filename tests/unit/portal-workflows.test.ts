@@ -30,13 +30,13 @@ describe("portal workflow validation", () => {
 
   it("rejects unavailable times and consultation types", () => {
     expect(() => assertAppointmentAvailability(availabilityProfile, {
-      type: "online", startAt: new Date("2026-12-07T04:00:00Z"), endAt: new Date("2026-12-07T04:30:00Z"), timezone: "Asia/Kolkata",
+      type: "online", startAt: new Date("2030-12-02T04:00:00Z"), endAt: new Date("2030-12-02T04:30:00Z"), timezone: "Asia/Kolkata",
     })).not.toThrow();
     expect(() => assertAppointmentAvailability(availabilityProfile, {
-      type: "online", startAt: new Date("2026-12-07T12:00:00Z"), endAt: new Date("2026-12-07T12:30:00Z"), timezone: "Asia/Kolkata",
+      type: "online", startAt: new Date("2030-12-02T12:00:00Z"), endAt: new Date("2030-12-02T12:30:00Z"), timezone: "Asia/Kolkata",
     })).toThrow(/outside the clinician's published availability/);
     expect(() => assertAppointmentAvailability(availabilityProfile, {
-      type: "online", startAt: new Date("2026-12-08T04:00:00Z"), endAt: new Date("2026-12-08T04:30:00Z"), timezone: "Asia/Kolkata",
+      type: "online", startAt: new Date("2030-12-03T04:00:00Z"), endAt: new Date("2030-12-03T04:30:00Z"), timezone: "Asia/Kolkata",
     })).toThrow(/outside the clinician's published availability/);
   });
 

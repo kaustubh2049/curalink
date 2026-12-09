@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, ReactNode } from "react";
 
 import {
@@ -198,12 +198,31 @@ function MedicineReport({ analysis }: { analysis: MedicineAnalysis }) {
 export function MedicineAnalyzer() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submissionInFlight = useRef(false);
+  const requestIdRef = useRef<string | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [analysis, setAnalysis] = useState<MedicineAnalysis | null>(null);
   const [pending, setPending] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState<{ id: string; createdAt: string; identification: MedicineAnalysis["identification"]; identificationSuccessful: boolean }[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+  const [selectedHistory, setSelectedHistory] = useState<{ id: string; createdAt: string; analysis: MedicineAnalysis } | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryError("");
+    try {
+      const response = await fetch("/api/v1/medicine-analyzer/history", { cache: "no-store", credentials: "same-origin" });
+      const payload = await response.json() as { success?: boolean; data?: typeof history; message?: string };
+      if (!response.ok || !payload.success || !payload.data) throw new Error(payload.message ?? "Medicine history could not load.");
+      setHistory(payload.data);
+    } catch (loadError) {
+      setHistoryError(loadError instanceof Error ? loadError.message : "Medicine history could not load.");
+    } finally { setHistoryLoading(false); }
+  }, []);
+
+  useEffect(() => { void loadHistory(); }, [loadHistory]);
 
   useEffect(() => {
     return () => {
@@ -236,6 +255,8 @@ export function MedicineAnalyzer() {
     }
 
     setImage(file);
+    requestIdRef.current = null;
+    setSelectedHistory(null);
     setPreviewUrl(URL.createObjectURL(file));
   }
 
@@ -263,6 +284,7 @@ export function MedicineAnalyzer() {
       const response = await fetch("/api/v1/medicine-analyzer/analyze", {
         method: "POST",
         body: formData,
+        headers: { "x-analysis-request-id": requestIdRef.current ??= crypto.randomUUID() },
         credentials: "same-origin",
       });
       const payload: unknown = await response.json();
@@ -284,6 +306,8 @@ export function MedicineAnalyzer() {
         throw new Error("The analysis response was incomplete. Please retry.");
       }
       setAnalysis(parsed.data);
+      requestIdRef.current = null;
+      await loadHistory();
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -300,12 +324,36 @@ export function MedicineAnalyzer() {
     setImage(null);
     setPreviewUrl("");
     setAnalysis(null);
+    requestIdRef.current = null;
     setError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   function analyzeAnother() {
     removeImage();
+  }
+
+  async function openHistory(recordId: string) {
+    setHistoryError("");
+    try {
+      const response = await fetch(`/api/v1/medicine-analyzer/history/${encodeURIComponent(recordId)}`, { cache: "no-store", credentials: "same-origin" });
+      const payload = await response.json() as { success?: boolean; data?: { id: string; createdAt: string; analysis: unknown }; message?: string };
+      if (!response.ok || !payload.success || !payload.data) throw new Error(payload.message ?? "Medicine analysis could not load.");
+      const parsed = medicineAnalysisSchema.safeParse(payload.data.analysis);
+      if (!parsed.success) throw new Error("This saved report could not be validated.");
+      setSelectedHistory({ id: payload.data.id, createdAt: payload.data.createdAt, analysis: parsed.data });
+    } catch (loadError) { setHistoryError(loadError instanceof Error ? loadError.message : "Medicine analysis could not load."); }
+  }
+
+  async function deleteHistory(recordId: string) {
+    setHistoryError("");
+    try {
+      const response = await fetch(`/api/v1/medicine-analyzer/history/${encodeURIComponent(recordId)}`, { method: "DELETE", credentials: "same-origin" });
+      const payload = await response.json() as { success?: boolean; message?: string };
+      if (!response.ok || !payload.success) throw new Error(payload.message ?? "Medicine history could not be deleted.");
+      if (selectedHistory?.id === recordId) setSelectedHistory(null);
+      await loadHistory();
+    } catch (deleteError) { setHistoryError(deleteError instanceof Error ? deleteError.message : "Medicine history could not be deleted."); }
   }
 
   return (
@@ -411,6 +459,12 @@ export function MedicineAnalyzer() {
           <MedicineReport analysis={analysis} />
         </section>
       ) : null}
+      <section className="stitch-card medicine-history-card" aria-labelledby="medicine-history-heading">
+        <div className="medicine-results-header"><div><p className="stitch-kicker">Saved to your account</p><h2 id="medicine-history-heading">Medicine Analyzer history</h2></div></div>
+        {historyError ? <p className="portal-error" role="alert">{historyError}</p> : null}
+        {historyLoading ? <p role="status">Loading medicine history…</p> : history.length ? <div className="medicine-history-list">{history.map((item) => <article className="medicine-history-row" key={item.id}><div><strong>{item.identification.medicineName ?? item.identification.brandName ?? "Unidentified medicine"}</strong><p>{new Date(item.createdAt).toLocaleString()} · {item.identification.confidence} confidence</p></div><button className="stitch-button stitch-button-outline" onClick={() => void openHistory(item.id)} type="button">View report</button><button className="text-button" onClick={() => void deleteHistory(item.id)} type="button">Delete</button></article>)}</div> : <p>No saved medicine analyses yet. Successful analyses will appear here.</p>}
+      </section>
+      {selectedHistory ? <section className="medicine-results-section" aria-label="Saved medicine analysis"><div className="medicine-results-header"><div><p className="stitch-kicker">Saved report · {new Date(selectedHistory.createdAt).toLocaleString()}</p><h2>{selectedHistory.analysis.identification.medicineName ?? "Medicine information"}</h2></div><button className="stitch-button stitch-button-secondary" onClick={() => setSelectedHistory(null)} type="button">Close saved report</button></div><MedicineReport analysis={selectedHistory.analysis} /></section> : null}
     </div>
   );
 }

@@ -13,6 +13,9 @@ import CalendarConnection from "../models/CalendarConnection";
 import PatientDataShare from "../models/PatientDataShare";
 import SupportRequest from "../models/SupportRequest";
 import PatientRecord from "../models/PatientRecord";
+import ResearchDocument from "../models/ResearchDocument";
+import ResearchConversation from "../models/ResearchConversation";
+import MedicineAnalysisHistory from "../models/MedicineAnalysisHistory";
 /**
  * Creates indexes declared in our Mongoose schemas.
  *
@@ -40,6 +43,9 @@ export async function createDevelopmentIndexes(): Promise<void> {
     PatientDataShare.createIndexes(),
     SupportRequest.createIndexes(),
     PatientRecord.createIndexes(),
+    ResearchDocument.createIndexes(),
+    ResearchConversation.createIndexes(),
+    MedicineAnalysisHistory.createIndexes(),
   ]);
 
   console.log("Development database indexes created successfully.");

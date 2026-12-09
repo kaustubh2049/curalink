@@ -52,15 +52,22 @@ const geminiEnvSchema = z.object({
     .default("gemini-3.8-flash"),
 });
 
+const ragEnvSchema = z.object({
+  RAG_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
+  RAG_SERVICE_TOKEN: z.string().trim().min(32),
+});
+
 export type ServerEnvironment = z.infer<typeof databaseEnvSchema>;
 export type AuthEnvironment = z.infer<typeof authEnvSchema>;
 export type AIEnvironment = z.infer<typeof aiEnvSchema>;
 export type GeminiEnvironment = z.infer<typeof geminiEnvSchema>;
+export type RagEnvironment = z.infer<typeof ragEnvSchema>;
 
 let validatedEnvironment: ServerEnvironment | null = null;
 let validatedAuthEnvironment: AuthEnvironment | null = null;
 let validatedAIEnvironment: AIEnvironment | null = null;
 let validatedGeminiEnvironment: GeminiEnvironment | null = null;
+let validatedRagEnvironment: RagEnvironment | null = null;
 
 export function getServerEnvironment(): ServerEnvironment {
   if (validatedEnvironment) {
@@ -114,4 +121,12 @@ export function getGeminiEnvironment(): GeminiEnvironment {
 
   validatedGeminiEnvironment = result.data;
   return validatedGeminiEnvironment;
+}
+
+export function getRagEnvironment(): RagEnvironment {
+  if (validatedRagEnvironment) return validatedRagEnvironment;
+  const result = ragEnvSchema.safeParse(process.env);
+  if (!result.success) throw new Error("Research Assistant service configuration is invalid.");
+  validatedRagEnvironment = result.data;
+  return validatedRagEnvironment;
 }

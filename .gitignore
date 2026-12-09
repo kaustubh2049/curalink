@@ -43,3 +43,5 @@ next-env.d.ts
 /docs
 !/docs/PORTAL_IMPLEMENTATION_SETUP.md
 /data/patient-records/
+/rag-service/.venv/
+/rag-service/storage/

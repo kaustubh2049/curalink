@@ -11,6 +11,7 @@ const clinicianSections = [
   "medical-records",
   "notifications",
   "appointments",
+  "research-assistant",
   "profile",
   "settings",
 ] as const;

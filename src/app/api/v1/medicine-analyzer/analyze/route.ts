@@ -1,18 +1,30 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 
 import { requireRole } from "@/server/auth/guards";
+import connectDB from "@/server/db/mongodb";
 import { MAX_MEDICINE_IMAGE_BYTES } from "@/lib/medicine-analysis";
 import { AppError, errorResponse, getCorrelationId } from "@/server/errors";
 import {
   analyzeMedicineImage,
   validateMedicineImage,
 } from "@/server/ai/medicine-analyzer";
+import MedicineAnalysisHistory from "@/server/models/MedicineAnalysisHistory";
 
 export async function POST(request: Request) {
   const correlationId = getCorrelationId(request);
 
   try {
-    await requireRole(["patient"]);
+    const patient = await requireRole(["patient"]);
+    const requestId = request.headers.get("x-analysis-request-id") ?? randomUUID();
+    if (!/^[A-Za-z0-9._:-]{8,64}$/.test(requestId)) {
+      throw new AppError("VALIDATION_ERROR", "Invalid analysis request identifier.", 422);
+    }
+    await connectDB();
+    const existing = await MedicineAnalysisHistory.findOne({ patientId: patient._id, requestId }).lean();
+    if (existing) {
+      return NextResponse.json({ success: true, correlationId, data: existing.analysis, history: { id: existing._id.toString(), createdAt: existing.createdAt } });
+    }
 
     const contentType = request.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().startsWith("multipart/form-data;")) {
@@ -56,11 +68,20 @@ export async function POST(request: Request) {
 
     const image = await validateMedicineImage(imageValues[0]);
     const analysis = await analyzeMedicineImage(image);
+    let history;
+    try {
+      history = await MedicineAnalysisHistory.create({ patientId: patient._id, requestId, analysis });
+    } catch (error) {
+      if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000)) throw error;
+      history = await MedicineAnalysisHistory.findOne({ patientId: patient._id, requestId });
+      if (!history) throw error;
+    }
 
     return NextResponse.json({
       success: true,
       correlationId,
       data: analysis,
+      history: { id: history._id.toString(), createdAt: history.createdAt },
     });
   } catch (error) {
     return errorResponse(error, correlationId);

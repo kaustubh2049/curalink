@@ -1223,6 +1223,7 @@ export default function CuraLinkApp({
     | "medical-records"
     | "notifications"
     | "appointments"
+    | "research-assistant"
     | "profile"
     | "settings";
 }) {
