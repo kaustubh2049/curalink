@@ -20,6 +20,7 @@ import { runShodhAgent } from "@/server/assessments/agents/shodh";
 import { runSurakshaAgent } from "@/server/assessments/agents/suraksha";
 import type { IAssessment } from "@/server/models/Assessment";
 import { isZodError, logZodDiagnostics } from "@/server/assessments/diagnostics";
+import { getAssessmentTracingConfig } from "@/server/assessments/observability/langsmith";
 
 const AssessmentGraphState = new StateSchema({
   assessmentId: z.string(),
@@ -224,11 +225,12 @@ export async function runAssessmentGraph(
   logAssessmentOperation("INFO", "LangGraph initial state validation started.", input.assessmentId);
   let result;
   try {
+    const tracing = getAssessmentTracingConfig();
     result = await graph.invoke({
       ...checked,
       medicalContext: minimizeMedicalContext(input.medicalContext),
       agentRuns: [],
-    });
+    }, tracing);
   } catch (error) {
     if (isZodError(error)) {
       const schemaName =

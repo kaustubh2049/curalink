@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const groqMocks = vi.hoisted(() => ({ invoke: vi.fn(), options: undefined as unknown, schema: undefined as unknown, structuredOptions: undefined as unknown }));
+const geminiMocks = vi.hoisted(() => ({ invoke: vi.fn(), options: undefined as unknown, schema: undefined as unknown, structuredOptions: undefined as unknown }));
 vi.mock("@langchain/groq", () => ({
   ChatGroq: class {
     constructor(options: unknown) {
@@ -11,6 +12,18 @@ vi.mock("@langchain/groq", () => ({
       groqMocks.schema = schema;
       groqMocks.structuredOptions = structuredOptions;
       return { invoke: groqMocks.invoke };
+    }
+  },
+}));
+vi.mock("@langchain/google/node", () => ({
+  ChatGoogle: class {
+    constructor(options: unknown) {
+      geminiMocks.options = options;
+    }
+    withStructuredOutput(schema: unknown, structuredOptions: unknown) {
+      geminiMocks.schema = schema;
+      geminiMocks.structuredOptions = structuredOptions;
+      return { invoke: geminiMocks.invoke };
     }
   },
 }));
@@ -26,6 +39,7 @@ import {
   createGeminiGenerationSchema,
   invokeStructuredWithFallback,
   createGroqStructuredInvoker,
+  createGeminiStructuredInvoker,
   createGroqGenerationSchema,
   classifyProviderFailure,
   type StructuredOutputProviders,
@@ -367,6 +381,59 @@ describe("structured assessment model calls", () => {
     expect(groqCall).toHaveBeenCalledTimes(2);
     expect(geminiCall).toHaveBeenCalledTimes(1);
     expect(result.provider).toBe("gemini");
+  });
+
+  it("passes safe attempt and fallback metadata for an individual agent's provider calls", async () => {
+    const groqCall = vi.fn().mockRejectedValue({ status: 400 });
+    const geminiCall = vi.fn().mockResolvedValue({ status: "ok", itemCount: 2 });
+
+    await invokeStructuredWithFallback(
+      "Synthetic prompt",
+      resultSchema,
+      providers(invoker("groq", groqCall), invoker("gemini", geminiCall)),
+      "LakshanOutput",
+    );
+
+    expect(groqCall).toHaveBeenCalledWith("Synthetic prompt", { attempt: 1 });
+    expect(geminiCall).toHaveBeenCalledWith("Synthetic prompt", { attempt: 2, fallback: true });
+  });
+
+  it("attaches agent, provider, model, retry, and fallback metadata to both LangChain model runs", async () => {
+    vi.stubEnv("GROQ_API_KEY", "unit-test-groq-key");
+    vi.stubEnv("GROQ_MODEL", "synthetic-groq-model");
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-gemini-key");
+    vi.stubEnv("GEMINI_MODEL", "synthetic-gemini-model");
+    groqMocks.invoke.mockRejectedValueOnce({ status: 400 });
+    geminiMocks.invoke.mockResolvedValueOnce({ status: "ok", itemCount: 2 });
+    const groq = createGroqStructuredInvoker(resultSchema, "suraksha");
+    const gemini = createGeminiStructuredInvoker(resultSchema, "jsonSchema", resultSchema, "suraksha");
+
+    const result = await invokeStructuredWithFallback(
+      "Synthetic prompt",
+      resultSchema,
+      { groq: () => groq, gemini: () => gemini },
+      "SurakshaOutput",
+    );
+
+    expect(result.provider).toBe("gemini");
+    expect(groqMocks.invoke.mock.calls[0]?.[1]).toMatchObject({
+      metadata: {
+        agent: "SurakshaOutput",
+        provider: "groq",
+        model: (groqMocks.options as { model: string }).model,
+        attempt: 1,
+        fallback: false,
+      },
+    });
+    expect(geminiMocks.invoke.mock.calls[0]?.[1]).toMatchObject({
+      metadata: {
+        agent: "SurakshaOutput",
+        provider: "gemini",
+        model: (geminiMocks.options as { model: string }).model,
+        attempt: 2,
+        fallback: true,
+      },
+    });
   });
 
   it("respects a short Retry-After before retrying Groq", async () => {

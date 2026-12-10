@@ -237,7 +237,12 @@ export interface StructuredProviderInvoker {
   provider: AssessmentLLMProvider;
   model: string;
   maxCompletionTokens?: number;
-  invoke: (prompt: string) => Promise<unknown>;
+  invoke: (prompt: string, trace?: ProviderInvocationTrace) => Promise<unknown>;
+}
+
+export interface ProviderInvocationTrace {
+  attempt: number;
+  fallback?: boolean;
 }
 
 export interface StructuredOutputProviders {
@@ -429,9 +434,18 @@ export function createGroqStructuredInvoker<T extends StructuredSchema>(
     provider: "groq",
     model: modelName,
     ...(maxCompletionTokens === undefined ? {} : { maxCompletionTokens }),
-    invoke: async (prompt) => {
+    invoke: async (prompt, trace = { attempt: 1 }) => {
       const response = await runnable.invoke(prompt, {
         signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
+        runName: `${agentName ?? "assessment"}_groq_attempt_${trace.attempt}`,
+        metadata: {
+          ...(agentName ? { agent: `${agentName[0].toUpperCase()}${agentName.slice(1)}Output` } : {}),
+          provider: "groq",
+          model: modelName,
+          attempt: trace.attempt,
+          fallback: false,
+        },
+        tags: ["assessment-agent", "groq", ...(agentName ? [agentName] : [])],
       });
       const raw = response.raw as unknown as Record<string, unknown>;
       const metadata = typeof raw.response_metadata === "object" && raw.response_metadata !== null
@@ -453,6 +467,7 @@ export function createGeminiStructuredInvoker<T extends StructuredSchema>(
   schema: T,
   method: GeminiStructuredOutputMethod = "jsonSchema",
   generationSchema: StructuredSchema | Record<string, unknown> = schema,
+  agentName?: AssessmentAgentName,
 ): StructuredProviderInvoker {
   const environment = getGeminiEnvironment();
   const modelName = environment.GEMINI_MODEL;
@@ -467,9 +482,18 @@ export function createGeminiStructuredInvoker<T extends StructuredSchema>(
   return {
     provider: "gemini",
     model: modelName,
-    invoke: (prompt) =>
+    invoke: (prompt, trace = { attempt: 1 }) =>
       runnable.invoke(prompt, {
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        runName: `${agentName ?? "assessment"}_gemini_fallback_attempt_${trace.attempt}`,
+        metadata: {
+          ...(agentName ? { agent: `${agentName[0].toUpperCase()}${agentName.slice(1)}Output` } : {}),
+          provider: "gemini",
+          model: modelName,
+          attempt: trace.attempt,
+          fallback: trace.fallback ?? true,
+        },
+        tags: ["assessment-agent", "gemini", "fallback", ...(agentName ? [agentName] : [])],
       }),
   };
 }
@@ -643,6 +667,7 @@ async function invokeAndValidate<T extends StructuredSchema>(
   prompt: string,
   schema: T,
   schemaName: string,
+  trace: ProviderInvocationTrace = { attempt: 1 },
 ): Promise<{ output: z.output<T>; latencyMs: number; tokenUsage?: TokenUsage }> {
   let raw: unknown;
   const startedAt = Date.now();
@@ -651,7 +676,7 @@ async function invokeAndValidate<T extends StructuredSchema>(
       ? ""
       : ` [maxCompletionTokens:${invoker.maxCompletionTokens}]`;
     logAssessmentOperation("INFO", `${schemaName}: ${invoker.provider} provider invocation started (${invoker.model})${completionBudget}.`);
-    raw = await invoker.invoke(prompt);
+    raw = await invoker.invoke(prompt, trace);
     logAssessmentOperation("SUCCESS", `${schemaName}: ${invoker.provider} provider response received.`);
   } catch (error) {
     if (isZodError(error)) {
@@ -702,7 +727,12 @@ export async function invokeStructuredWithFallback<
   const activeProviders = providers ?? {
     groq: () => createGroqStructuredInvoker(schema, assessmentAgentName(schemaName)),
     gemini: () =>
-      createGeminiStructuredInvoker(schema, geminiMethod, geminiGenerationSchema),
+      createGeminiStructuredInvoker(
+        schema,
+        geminiMethod,
+        geminiGenerationSchema,
+        assessmentAgentName(schemaName),
+      ),
   };
   const pause = activeProviders.wait ?? wait;
   const cooldown = activeProviders.cooldown ?? processGroqCooldown;
@@ -743,7 +773,7 @@ export async function invokeStructuredWithFallback<
     for (let attempt = 1; attempt <= GROQ_MAX_ATTEMPTS; attempt += 1) {
       groqAttempts = attempt;
       try {
-        const result = await invokeAndValidate(groqInvoker, prompt, schema, schemaName);
+        const result = await invokeAndValidate(groqInvoker, prompt, schema, schemaName, { attempt });
         const completionBudget = groqInvoker.maxCompletionTokens === undefined
           ? ""
           : ` [maxCompletionTokens:${groqInvoker.maxCompletionTokens}]`;
@@ -806,7 +836,10 @@ export async function invokeStructuredWithFallback<
     throw error;
   }
   try {
-    const result = await invokeAndValidate(geminiInvoker, prompt, schema, schemaName);
+    const result = await invokeAndValidate(geminiInvoker, prompt, schema, schemaName, {
+      attempt: groqAttempts + 1,
+      fallback: true,
+    });
     logAssessmentOperation("SUCCESS", `Agent call completed [agent:${schemaName}] [provider:gemini] [model:${geminiInvoker.model}] [status:completed] [latencyMs:${Date.now() - startedAt}] [retryCount:${Math.max(0, groqAttempts - 1)}]${result.tokenUsage ? ` [inputTokens:${result.tokenUsage.inputTokens}] [outputTokens:${result.tokenUsage.outputTokens}] [totalTokens:${result.tokenUsage.totalTokens}]` : " [tokenUsage:unavailable]"}`);
     return {
       ...result,

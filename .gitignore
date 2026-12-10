@@ -41,11 +41,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-/docs
+/docs/*
 !/docs/PORTAL_IMPLEMENTATION_SETUP.md
+!/docs/LANGCHAIN_LANGGRAPH_COMPLETE_GUIDE.md
+!/docs/langchain-langgraph/
+/docs/langchain-langgraph/*
+!/docs/langchain-langgraph/*.md
 /data/patient-records/
 /rag-service/.venv/
 /rag-service/storage/
-
+/docs
 ## random
 /test-ui
