@@ -67,12 +67,21 @@ const ragEnvSchema = z.object({
   RAG_SERVICE_TOKEN: z.string().trim().min(32),
 });
 
+const vapiEnvSchema = z.object({
+  NEXT_PUBLIC_VAPI_PUBLIC_KEY: z.string().trim().min(1),
+  NEXT_PUBLIC_VAPI_ASSISTANT_ID: z.string().trim().min(1),
+  VAPI_TOOL_WEBHOOK_SECRET: z.string().trim().min(32),
+  // Keep voice traffic disabled until CuraLink's Vapi privacy and data-processing settings are reviewed.
+  VAPI_DATA_PROCESSING_APPROVED: z.enum(["true", "false"]).default("false"),
+});
+
 export type ServerEnvironment = z.infer<typeof databaseEnvSchema>;
 export type AuthEnvironment = z.infer<typeof authEnvSchema>;
 export type AIEnvironment = z.infer<typeof aiEnvSchema>;
 export type GeminiEnvironment = z.infer<typeof geminiEnvSchema>;
 export type OpenRouterEnvironment = z.infer<typeof openRouterEnvSchema>;
 export type RagEnvironment = z.infer<typeof ragEnvSchema>;
+export type VapiEnvironment = z.infer<typeof vapiEnvSchema>;
 
 let validatedEnvironment: ServerEnvironment | null = null;
 let validatedAuthEnvironment: AuthEnvironment | null = null;
@@ -80,6 +89,7 @@ let validatedAIEnvironment: AIEnvironment | null = null;
 let validatedGeminiEnvironment: GeminiEnvironment | null = null;
 let validatedOpenRouterEnvironment: OpenRouterEnvironment | null = null;
 let validatedRagEnvironment: RagEnvironment | null = null;
+let validatedVapiEnvironment: VapiEnvironment | null = null;
 
 export function getServerEnvironment(): ServerEnvironment {
   if (validatedEnvironment) {
@@ -149,4 +159,12 @@ export function getRagEnvironment(): RagEnvironment {
   if (!result.success) throw new Error("Research Assistant service configuration is invalid.");
   validatedRagEnvironment = result.data;
   return validatedRagEnvironment;
+}
+
+export function getVapiEnvironment(): VapiEnvironment {
+  if (validatedVapiEnvironment) return validatedVapiEnvironment;
+  const result = vapiEnvSchema.safeParse(process.env);
+  if (!result.success) throw new Error("Vapi environment configuration is invalid.");
+  validatedVapiEnvironment = result.data;
+  return validatedVapiEnvironment;
 }

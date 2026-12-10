@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import type { CurrentUser } from "@/lib/api";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { VapiAssistant } from "@/components/patient/vapi-assistant";
 
 export type PatientNavigationPage =
   | "dashboard"
@@ -299,6 +300,7 @@ export function PatientAppShell({
           </section>
         </div>
       ) : null}
+      <VapiAssistant preferredLocale={locale} />
     </div>
   );
 }
