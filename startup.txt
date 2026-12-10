@@ -1,7 +1,0 @@
-cd rag-service
-.\\venv\Scripts\Activate.ps1
-npm run rag:dev
-
-npm run dev:all
-
-ollama list
